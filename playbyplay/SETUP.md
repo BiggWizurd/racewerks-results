@@ -14,10 +14,12 @@ Part 1 is enough for the voice. Parts 2 and 3 add the YouTube chat. You only do 
 
 ## Part 1: Python and the voice (about 10 minutes)
 
-1. Go to **python.org/downloads** and click the big yellow **Download Python** button.
-2. Run the installer. On the first screen, **tick "Add python.exe to PATH"** at the
-   bottom, then click **Install Now**.
-3. Open the **RaceWerks Caster** folder and double-click **install.bat**. Wait for
+1. Go to **python.org/downloads** and click the big yellow download button. It gives
+   you the **Python install manager** (python-manager). That's the right one.
+2. Run it and click through with the defaults. If a black window asks questions
+   afterwards, answer **y** (yes) to each.
+3. Open the **RaceWerks Caster** folder and double-click **install.bat**. The first
+   time, it downloads Python itself, which takes a minute or two. Wait for
    "All set", then press any key.
 4. Double-click **1 - Practice race.bat**. A made-up race runs about 20 times faster
    than real life, and you should hear the calls and see them in the window.
@@ -98,4 +100,4 @@ folder; delete that file if you ever want to sign in as a different account.
 - YouTube's free allowance is 10,000 units a day and each chat post costs 20, so about
   450 posts a day. A race uses 40 to 80.
 - To also post to Discord, add `--discord <webhook link>` to the race-night launcher.
-- Run `py -3 rw_caster.py --help` in the folder to see every option.
+- Run `py rw_caster.py --help` in the folder to see every option.
