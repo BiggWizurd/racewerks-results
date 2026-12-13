@@ -4,6 +4,9 @@ Usage: post_discord.py <ENV_VAR_NAME or webhook-file> <message-file>
 The webhook URL is a secret: keep it in a GitHub Actions secret (or a local file that is never committed)."""
 import json, os, sys, urllib.request
 
+NAME = "RaceWerks Results"
+AVATAR = "https://results.biggwizurd.com/assets/rw-avatar.png"
+
 
 def post(url, text):
     chunks, cur = [], ""
@@ -14,7 +17,7 @@ def post(url, text):
     chunks.append(cur)
     for c in chunks:
         req = urllib.request.Request(url + "?wait=true",
-                                     data=json.dumps({"content": c, "allowed_mentions": {"parse": []}}).encode(),
+                                     data=json.dumps({"content": c, "username": NAME, "avatar_url": AVATAR, "allowed_mentions": {"parse": []}}).encode(),
                                      headers={"Content-Type": "application/json", "User-Agent": "RaceWerksResults/1.0"})
         with urllib.request.urlopen(req) as r:
             print("Discord:", r.status)
