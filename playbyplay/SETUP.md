@@ -21,7 +21,7 @@ Part 1 is enough for the voice. Parts 2 and 3 add the YouTube chat. You only do 
 3. Open the **RaceWerks Caster** folder and double-click **install.bat**. The first
    time, it downloads Python itself, which takes a minute or two. Wait for
    "All set", then press any key.
-4. Double-click **1 - Practice race.bat**. A made-up race runs about 20 times faster
+4. Double-click **1 - Practice race.bat**. A made-up race runs about 10 times faster
    than real life, and you should hear the calls and see them in the window.
 
 **Getting the voice into your stream:** if your stream already captures your PC's sound

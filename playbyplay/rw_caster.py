@@ -608,35 +608,51 @@ class Discord:
 
 
 class Voice:
-    """Speaks calls with the free built-in Windows voice, one at a time."""
+    """Speaks calls with the free built-in Windows voice, one at a time.
+
+    Talks to Windows speech (SAPI) directly: pyttsx3's runAndWait() often goes
+    quiet after the first line on Windows."""
 
     def __init__(self, rate=185, voice_hint=""):
         try:
-            import pyttsx3
+            import comtypes.client  # noqa: F401  (installed with pyttsx3)
         except ImportError:
-            sys.exit("pyttsx3 is not installed. Run install.bat first.")
-        self.pyttsx3 = pyttsx3
-        self.rate, self.hint = rate, voice_hint.lower()
+            sys.exit("Windows speech support is missing. Run install.bat first.")
+        self.rate = max(-10, min(10, round((rate - 175) / 10)))
+        self.hint = voice_hint.lower()
         self.q = queue.Queue(maxsize=3)
+        self.speaking = False
         threading.Thread(target=self._run, daemon=True).start()
 
-    def _run(self):
-        try:                       # Windows speech needs this on a new thread
-            import comtypes
-            comtypes.CoInitialize()
-        except Exception:
-            pass
-        eng = self.pyttsx3.init()
-        eng.setProperty("rate", self.rate)
+    def _engine(self):
+        import comtypes
+        import comtypes.client
+        comtypes.CoInitialize()
+        sp = comtypes.client.CreateObject("SAPI.SpVoice")
+        sp.Rate = self.rate
         if self.hint:
-            for v in eng.getProperty("voices"):
-                if self.hint in v.name.lower():
-                    eng.setProperty("voice", v.id)
+            voices = sp.GetVoices()
+            for i in range(voices.Count):
+                v = voices.Item(i)
+                if self.hint in v.GetDescription().lower():
+                    sp.Voice = v
                     break
+        return sp
+
+    def _run(self):
+        sp = None
         while True:
             text = self.q.get()
-            eng.say(text)
-            eng.runAndWait()
+            try:
+                if sp is None:
+                    sp = self._engine()
+                self.speaking = True
+                sp.Speak(text, 0)          # 0 = speak now and wait until done
+            except Exception as e:
+                print(f"  (voice problem: {e})")
+                sp = None                  # start a fresh voice next time
+            finally:
+                self.speaking = False
 
     def say(self, text, urgent=False):
         if urgent:                     # big moments jump the line
@@ -652,10 +668,11 @@ class Voice:
 
 
 def list_voices():
-    import pyttsx3
-    eng = pyttsx3.init()
-    for v in eng.getProperty("voices"):
-        print(v.name)
+    import comtypes.client
+    sp = comtypes.client.CreateObject("SAPI.SpVoice")
+    voices = sp.GetVoices()
+    for i in range(voices.Count):
+        print(voices.Item(i).GetDescription())
 
 
 # ---------------------------------------------------------------- main
@@ -726,7 +743,11 @@ def main():
                     o.post(f"{TAG} {c.text}")
             if caller.finish_called and not throttle.waiting:
                 if a.sim:
-                    time.sleep(6 if voice else 0.5)
+                    end = time.time() + 30
+                    while voice and time.time() < end and (
+                            voice.speaking or not voice.q.empty()):
+                        time.sleep(0.2)
+                    time.sleep(0.5)
                     print("Practice race over.")
                     return
             time.sleep(0.25)
