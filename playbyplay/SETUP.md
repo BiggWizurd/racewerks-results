@@ -85,6 +85,45 @@ folder; delete that file if you ever want to sign in as a different account.
 
 ---
 
+## Part 4: a natural announcer voice (free, about 15 minutes)
+
+The Windows voice is robotic. Microsoft's Azure neural voices sound like a real person
+and can read in an "excited" style. The free tier covers 500,000 characters a month; a
+race uses about 5,000, so it stays free.
+
+### 4a. Get a free Azure Speech key
+1. Go to **azure.microsoft.com/free** and click **Start free** (or **Try Azure for free**).
+   Sign in with a Microsoft account (an Outlook, Hotmail or Xbox login works).
+   Azure asks for a credit card to prove you're a person. The free Speech tier below
+   never charges it.
+2. When you reach the Azure portal (**portal.azure.com**), type **Speech** in the
+   search bar at the top and choose **Speech services** (it may be listed under
+   **Azure AI services**). Click **+ Create**.
+3. Fill in:
+   - Subscription: the one you just made.
+   - Resource group: **Create new**, name it **racewerks**.
+   - Region: **East US**.
+   - Name: something unique, for example **racewerks-voice-ron**.
+   - Pricing tier: **Free F0**. (This is the important one.)
+4. Click **Review + create**, then **Create**. Wait about a minute, then click
+   **Go to resource**.
+5. On the left, click **Keys and Endpoint** (sometimes under **Resource Management**).
+   You'll see **KEY 1** and **Location/Region** (for example **eastus**).
+
+### 4b. Put the key in the caster
+1. Double-click **4 - Set up natural voice.bat**.
+2. Copy **KEY 1** from the Azure page, right-click in the black window to paste it,
+   and press Enter. Then type the region (for example **eastus**) and press Enter.
+3. It checks the key and saves it in voice_settings.ini. Keep that file private.
+4. Double-click **5 - Pick a voice.bat**. You'll hear four announcer voices read the
+   same call. Type the number of the one you like.
+
+From now on the practice race and race night use that voice. If the internet or Azure
+ever has a problem mid-race, it switches to the Windows voice by itself. To go back to the
+Windows voice for good, delete voice_settings.ini.
+
+---
+
 ## Race night
 
 1. Start the stream.

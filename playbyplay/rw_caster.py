@@ -196,12 +196,14 @@ class SimSource:
     def snapshot(self):
         now = time.time()
         dt = (now - self.real0) * self.speed - self.t
-        self.t += dt
-        if self.state == "waiting" and self.t > 5:
+        if self.state == "waiting" and self.t + dt > 5:
             self.state = "racing"
-        while dt > 0 and self.state in ("racing", "checkered"):
-            self._step(min(dt, 0.5))
-            dt -= 0.5
+        while dt > 0:
+            step = min(dt, 0.5)
+            self.t += step
+            dt -= step
+            if self.state in ("racing", "checkered"):
+                self._step(step)
         leader = max(self.cars, key=lambda c: c["car"].progress)["car"]
         for c in self.cars:
             gap = (leader.progress - c["car"].progress) * self.base
@@ -264,6 +266,22 @@ class Call:
     text: str
     priority: int       # 3 must post, 2 important, 1 colour
     kind: str
+    spoken: str = ""    # how the voice says it, if different from the chat text
+
+    def say_text(self):
+        return self.spoken or speech_text(self.text)
+
+
+def speech_text(text):
+    """Chat shorthand to words an announcer would say."""
+    import re
+    text = text.replace(TAG, "")
+    text = re.sub(r"(\d+):(\d\d)\.(\d)\d*", r"\1 \2 point \3", text)   # 1:30.115
+    text = re.sub(r"(\d+(?:\.\d+)?)s\b",
+                  lambda m: m.group(1) + (" second" if m.group(1) == "1"
+                                          else " seconds"), text)
+    text = re.sub(r"\bP(\d+)\b", r"P \1", text)
+    return text
 
 
 class Caller:
@@ -425,8 +443,13 @@ class Caller:
                 top = ", ".join(f"{i + 1}. {last_name(c.name)}"
                                 for i, c in enumerate(live[:5]))
                 of = f"/{s.total_laps}" if s.total_laps else ""
+                names = [last_name(c.name) for c in live[:5]]
+                said = (f"After {lap} laps, it's {names[0]} out front, then "
+                        + ", ".join(names[1:-1]) + f", and {names[-1]}."
+                        if len(names) > 2 else f"After {lap} laps, "
+                        + " leads ".join(names) + ".")
                 calls.append(Call(f"Lap {lap}{of} running order: {top}", 2,
-                                  "recap"))
+                                  "recap", said))
         if s.white and not self.white_called:
             self.white_called = True
             gap = live[1].behind_leader - leader.behind_leader if len(live) > 1 else 0
@@ -478,11 +501,20 @@ class Caller:
             pod = " | ".join(f"P{i + 1} {self.name(x)}"
                              for i, x in enumerate(order[:3]))
             msg = f"Podium: {pod}."
+            names = [self.name(x) for x in order[:3]]
+            said = f"{names[0]} takes the win"
+            if len(names) > 1:
+                said += f", {names[1]} second"
+            if len(names) > 2:
+                said += f", and {names[2]} rounds out the podium"
+            said += "."
             if self.best_lap:
                 msg += (f" Fastest lap: {self.name(self.best_lap[1])} "
                         f"{fmt_lap(self.best_lap[0])}.")
+                said += (f" Fastest lap goes to {self.name(self.best_lap[1])}, "
+                         f"{speech_text(fmt_lap(self.best_lap[0]))}.")
             calls.append(Call(msg + " Thanks for watching RaceWerks!", 3,
-                              "podium"))
+                              "podium", said + " Thanks for watching RaceWerks!"))
         return calls
 
 
@@ -607,50 +639,126 @@ class Discord:
             print(f"  (Discord post failed: {e})")
 
 
-class Voice:
-    """Speaks calls with the free built-in Windows voice, one at a time.
+SETTINGS = os.path.join(HERE, "voice_settings.ini")
+AZURE_VOICES = ["en-US-GuyNeural", "en-US-DavisNeural", "en-US-JasonNeural",
+                "en-US-TonyNeural"]
 
-    Talks to Windows speech (SAPI) directly: pyttsx3's runAndWait() often goes
-    quiet after the first line on Windows."""
+
+def load_voice_settings():
+    import configparser
+    cp = configparser.ConfigParser()
+    cp.read(SETTINGS, encoding="utf-8")
+    return dict(cp["voice"]) if cp.has_section("voice") else {}
+
+
+def save_voice_settings(values):
+    import configparser
+    cp = configparser.ConfigParser()
+    cp["voice"] = values
+    with open(SETTINGS, "w", encoding="utf-8") as f:
+        cp.write(f)
+
+
+class WindowsSpeaker:
+    """The free built-in Windows voice (SAPI), talked to directly."""
+
+    def __init__(self, rate=185, hint=""):
+        import comtypes
+        import comtypes.client
+        comtypes.CoInitialize()
+        self.sp = comtypes.client.CreateObject("SAPI.SpVoice")
+        self.sp.Rate = max(-10, min(10, round((rate - 175) / 10)))
+        if hint:
+            voices = self.sp.GetVoices()
+            for i in range(voices.Count):
+                v = voices.Item(i)
+                if hint.lower() in v.GetDescription().lower():
+                    self.sp.Voice = v
+                    break
+
+    def speak(self, text):
+        self.sp.Speak(text, 0)          # 0 = speak now and wait until done
+
+
+class AzureSpeaker:
+    """Microsoft's natural neural voices (free tier: 500,000 characters a month)."""
+
+    def __init__(self, key, region, voice="en-US-GuyNeural", style="excited",
+                 speed="+8%"):
+        self.key, self.region = key.strip(), region.strip().lower().replace(" ", "")
+        self.voice, self.style, self.speed = voice, style, speed
+        self.chars = 0
+
+    def audio(self, text):
+        from xml.sax.saxutils import escape
+        ssml = (
+            "<speak version='1.0' xml:lang='en-US' "
+            "xmlns='http://www.w3.org/2001/10/synthesis' "
+            "xmlns:mstts='https://www.w3.org/2001/mstts'>"
+            f"<voice name='{self.voice}'>"
+            f"<mstts:express-as style='{self.style}'>"
+            f"<prosody rate='{self.speed}'>{escape(text)}</prosody>"
+            "</mstts:express-as></voice></speak>")
+        req = urllib.request.Request(
+            f"https://{self.region}.tts.speech.microsoft.com/cognitiveservices/v1",
+            data=ssml.encode("utf-8"),
+            headers={"Ocp-Apim-Subscription-Key": self.key,
+                     "Content-Type": "application/ssml+xml",
+                     "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm",
+                     "User-Agent": "RaceWerksCaster"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            self.chars += len(text)
+            return r.read()
+
+    def speak(self, text):
+        import winsound
+        winsound.PlaySound(self.audio(text), winsound.SND_MEMORY)
+
+
+def make_speaker(rate=185, hint=""):
+    cfg = load_voice_settings()
+    if cfg.get("engine", "").lower() == "azure" and cfg.get("azure_key"):
+        return AzureSpeaker(cfg["azure_key"], cfg.get("azure_region", "eastus"),
+                            cfg.get("azure_voice", "en-US-GuyNeural"),
+                            cfg.get("azure_style", "excited"),
+                            cfg.get("azure_speed", "+8%"))
+    return WindowsSpeaker(rate, hint)
+
+
+class Voice:
+    """Speaks calls one at a time, on its own thread so the race reading never waits."""
 
     def __init__(self, rate=185, voice_hint=""):
-        try:
-            import comtypes.client  # noqa: F401  (installed with pyttsx3)
-        except ImportError:
-            sys.exit("Windows speech support is missing. Run install.bat first.")
-        self.rate = max(-10, min(10, round((rate - 175) / 10)))
-        self.hint = voice_hint.lower()
+        self.rate, self.hint = rate, voice_hint
+        cfg = load_voice_settings()
+        kind = "Azure natural voice" if cfg.get("engine") == "azure" else "Windows voice"
+        print(f"Voice: {kind}.")
         self.q = queue.Queue(maxsize=3)
         self.speaking = False
         threading.Thread(target=self._run, daemon=True).start()
 
-    def _engine(self):
-        import comtypes
-        import comtypes.client
-        comtypes.CoInitialize()
-        sp = comtypes.client.CreateObject("SAPI.SpVoice")
-        sp.Rate = self.rate
-        if self.hint:
-            voices = sp.GetVoices()
-            for i in range(voices.Count):
-                v = voices.Item(i)
-                if self.hint in v.GetDescription().lower():
-                    sp.Voice = v
-                    break
-        return sp
-
     def _run(self):
         sp = None
+        fell_back = False
         while True:
             text = self.q.get()
+            self.speaking = True
             try:
                 if sp is None:
-                    sp = self._engine()
-                self.speaking = True
-                sp.Speak(text, 0)          # 0 = speak now and wait until done
+                    sp = make_speaker(self.rate, self.hint)
+                sp.speak(text)
             except Exception as e:
                 print(f"  (voice problem: {e})")
-                sp = None                  # start a fresh voice next time
+                if isinstance(sp, AzureSpeaker) and not fell_back:
+                    print("  (switching to the Windows voice for now)")
+                    fell_back = True
+                    try:
+                        sp = WindowsSpeaker(self.rate, self.hint)
+                        sp.speak(text)
+                    except Exception:
+                        sp = None
+                else:
+                    sp = None              # start a fresh voice next time
             finally:
                 self.speaking = False
 
@@ -665,6 +773,46 @@ class Voice:
             self.q.put_nowait(text)
         except queue.Full:
             pass
+
+
+SAMPLE = ("Lap 12: NEW LEADER! Vinny goes around the outside of Alex into "
+          "turn one and takes the lead! Alex is right there, just 0.3 seconds back.")
+
+
+def setup_azure():
+    print("Paste your Azure Speech KEY 1 (right-click pastes), then press Enter:")
+    key = input("> ").strip()
+    print("Type the Location/Region shown next to it, for example eastus:")
+    region = input("> ").strip() or "eastus"
+    values = {"engine": "azure", "azure_key": key, "azure_region": region,
+              "azure_voice": "en-US-GuyNeural", "azure_style": "excited",
+              "azure_speed": "+8%"}
+    try:
+        AzureSpeaker(key, region).audio("Testing.")
+    except Exception as e:
+        print(f"\nThat didn't work: {e}\nCheck the key and region and try again.")
+        return
+    save_voice_settings(values)
+    print("\nSaved. Now double-click '5 - Pick a voice.bat' to hear the voices.")
+
+
+def pick_voice():
+    cfg = load_voice_settings()
+    if cfg.get("engine") != "azure":
+        print("Set up the Azure voice first with '4 - Set up natural voice.bat'.")
+        return
+    for n, v in enumerate(AZURE_VOICES, 1):
+        name = v.split("-")[2].replace("Neural", "")
+        print(f"{n}. {name}")
+        AzureSpeaker(cfg["azure_key"], cfg["azure_region"], v,
+                     cfg.get("azure_style", "excited"),
+                     cfg.get("azure_speed", "+8%")).speak(f"This is {name}. " + SAMPLE)
+    choice = input("\nType the number of the voice you like (Enter keeps "
+                   f"{cfg.get('azure_voice')}): ").strip()
+    if choice.isdigit() and 1 <= int(choice) <= len(AZURE_VOICES):
+        cfg["azure_voice"] = AZURE_VOICES[int(choice) - 1]
+        save_voice_settings(cfg)
+    print(f"Voice set to {cfg['azure_voice']}.")
 
 
 def list_voices():
@@ -693,6 +841,8 @@ def main():
                    "e.g. David or Zira (see --list-voices)")
     p.add_argument("--voice-rate", type=int, default=185)
     p.add_argument("--list-voices", action="store_true")
+    p.add_argument("--setup-azure", action="store_true")
+    p.add_argument("--pick-voice", action="store_true")
     p.add_argument("--chat-gap", type=float, default=20,
                    help="seconds between chat posts (big moments skip the wait)")
     p.add_argument("--max-posts", type=int, default=120)
@@ -702,6 +852,10 @@ def main():
 
     if a.list_voices:
         return list_voices()
+    if a.setup_azure:
+        return setup_azure()
+    if a.pick_voice:
+        return pick_voice()
 
     source = SimSource(laps=a.sim_laps, speed=a.sim_speed) if a.sim else IracingSource()
     if a.sim and a.chat_gap == p.get_default("chat_gap"):
@@ -735,7 +889,7 @@ def main():
             for c in calls:
                 print(f"[{time.strftime('%H:%M:%S')}] {c.text}")
                 if voice:
-                    voice.say(c.text, urgent=c.priority >= 3)
+                    voice.say(c.say_text(), urgent=c.priority >= 3)
             throttle.offer(calls)
             c = throttle.take()
             if c:
