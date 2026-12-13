@@ -133,6 +133,12 @@ Windows voice for good, delete voice_settings.ini.
 4. It waits quietly through practice and qualifying and starts calling at the green flag.
    Close the window when the race is done.
 
+## Sharing a sample
+Double-click **6 - Save practice race as audio.bat**. It records a whole practice race's
+commentary, in whichever voice you've set up, to **Practice race commentary.wav** in this
+folder. Drag that file into Discord to share it. Run it again after changing voices to
+make a new one.
+
 ## Good to know
 - Chat posts go out at most one every 20 seconds, except big moments (green, lead
   changes, white flag, the win), which go straight away. The voice says every call.

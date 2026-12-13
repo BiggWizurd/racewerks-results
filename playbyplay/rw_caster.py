@@ -172,12 +172,13 @@ SIM_DRIVERS = ["Alex Driver", "Vinny Racer", "Shane Speed", "Frankie Fast",
 class SimSource:
     """A made-up Caterham race so everything can be tested without iRacing."""
 
-    def __init__(self, laps=12, speed=20.0, seed=None):
+    def __init__(self, laps=12, speed=20.0, seed=None, clock=time.time):
+        self.clock = clock
         self.rng = random.Random(seed)
         self.total = laps
         self.speed = speed
         self.t = 0.0
-        self.real0 = time.time()
+        self.real0 = clock()
         self.base = 92.0
         self.cars = []
         for i, n in enumerate(SIM_DRIVERS):
@@ -194,7 +195,7 @@ class SimSource:
         self.finish = []
 
     def snapshot(self):
-        now = time.time()
+        now = self.clock()
         dt = (now - self.real0) * self.speed - self.t
         if self.state == "waiting" and self.t + dt > 5:
             self.state = "racing"
@@ -212,7 +213,7 @@ class SimSource:
             t=self.t, is_race=True, state=self.state,
             green=self.state == "racing",
             white=self.state == "racing" and leader.laps == self.total - 1,
-            total_laps=self.total, track="Lime Rock Park (simulated)",
+            total_laps=self.total, track="Lime Rock Park",
             cars=[c["car"] for c in self.cars],
             official_finish=list(self.finish) if self.state == "done" else [])
 
@@ -679,6 +680,19 @@ class WindowsSpeaker:
     def speak(self, text):
         self.sp.Speak(text, 0)          # 0 = speak now and wait until done
 
+    def to_file(self, texts, path, gap_ms=800):
+        import comtypes.client
+        fmt = comtypes.client.CreateObject("SAPI.SpAudioFormat")
+        fmt.Type = 22                   # 22 kHz, 16 bit, mono
+        stream = comtypes.client.CreateObject("SAPI.SpFileStream")
+        stream.Format = fmt
+        stream.Open(path, 3)            # create for writing
+        self.sp.AudioOutputStream = stream
+        for t in texts:
+            self.sp.Speak(t, 0)
+            self.sp.Speak(f'<silence msec="{gap_ms}"/>', 8)   # 8 = XML
+        stream.Close()
+
 
 class AzureSpeaker:
     """Microsoft's natural neural voices (free tier: 500,000 characters a month)."""
@@ -713,6 +727,21 @@ class AzureSpeaker:
     def speak(self, text):
         import winsound
         winsound.PlaySound(self.audio(text), winsound.SND_MEMORY)
+
+    def to_file(self, texts, path, gap_ms=800):
+        import io
+        import wave
+        out = None
+        for t in texts:
+            with wave.open(io.BytesIO(self.audio(t))) as w:
+                if out is None:
+                    out = wave.open(path, "wb")
+                    out.setparams(w.getparams())
+                    silence = b"\0" * int(w.getframerate() * gap_ms / 1000) \
+                        * w.getsampwidth() * w.getnchannels()
+                out.writeframes(w.readframes(w.getnframes()) + silence)
+        if out:
+            out.close()
 
 
 def make_speaker(rate=185, hint=""):
@@ -815,6 +844,23 @@ def pick_voice():
     print(f"Voice set to {cfg['azure_voice']}.")
 
 
+def save_practice_audio(laps=12):
+    """Runs the practice race instantly and saves every spoken call to one WAV."""
+    fake = [0.0]
+    src = SimSource(laps=laps, speed=1.0, clock=lambda: fake[0])
+    caller = Caller()
+    texts = []
+    while not caller.finish_called and fake[0] < laps * 200:
+        fake[0] += 0.25
+        for c in caller.update(src.snapshot()):
+            print(c.text)
+            texts.append(c.say_text())
+    path = os.path.join(HERE, "Practice race commentary.wav")
+    print(f"\nRecording {len(texts)} calls, this takes a minute...")
+    make_speaker().to_file(texts, path)
+    print(f"\nSaved: {path}")
+
+
 def list_voices():
     import comtypes.client
     sp = comtypes.client.CreateObject("SAPI.SpVoice")
@@ -843,6 +889,8 @@ def main():
     p.add_argument("--list-voices", action="store_true")
     p.add_argument("--setup-azure", action="store_true")
     p.add_argument("--pick-voice", action="store_true")
+    p.add_argument("--save-audio", action="store_true",
+                   help="save the practice race commentary as a WAV file")
     p.add_argument("--chat-gap", type=float, default=20,
                    help="seconds between chat posts (big moments skip the wait)")
     p.add_argument("--max-posts", type=int, default=120)
@@ -856,6 +904,8 @@ def main():
         return setup_azure()
     if a.pick_voice:
         return pick_voice()
+    if a.save_audio:
+        return save_practice_audio(a.sim_laps)
 
     source = SimSource(laps=a.sim_laps, speed=a.sim_speed) if a.sim else IracingSource()
     if a.sim and a.chat_gap == p.get_default("chat_gap"):
