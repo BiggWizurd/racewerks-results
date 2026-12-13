@@ -1,0 +1,52 @@
+name: Publish results
+on:
+  push:
+    branches: [main]
+    paths: ["seasons/**", "tools/**"]
+  workflow_dispatch:
+    inputs:
+      announcement:
+        description: "Post a file to Discord (e.g. announcements/piston-cup-welcome.md)"
+        required: false
+      webhook_secret:
+        description: "Which webhook secret to post with"
+        default: DISCORD_WEBHOOK_PISTON_CUP
+permissions:
+  contents: write
+concurrency: results
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      DISCORD_WEBHOOK_PISTON_CUP: ${{ secrets.DISCORD_WEBHOOK_PISTON_CUP }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Find newly added race results
+        id: new
+        if: github.event_name == 'push'
+        run: |
+          before="${{ github.event.before }}"
+          if [ "$before" = "0000000000000000000000000000000000000000" ]; then before=$(git rev-list --max-parents=0 HEAD); fi
+          files=$(git diff --name-only --diff-filter=A "$before" "${{ github.sha }}" -- 'seasons/*/races/round-*' | tr '\n' ' ')
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+      - name: Build pages and post new rounds
+        if: github.event_name == 'push'
+        run: python tools/publish.py ${{ steps.new.outputs.files }}
+      - name: Commit updated pages
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "RaceWerks Results"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A -- '*/index.html'
+          git diff --cached --quiet || (git commit -m "Update standings pages" && git push)
+      - name: Post announcement
+        if: github.event_name == 'workflow_dispatch' && inputs.announcement != ''
+        env:
+          HOOK: ${{ secrets[inputs.webhook_secret] }}
+          FILE: ${{ inputs.announcement }}
+        run: python tools/post_discord.py HOOK "$FILE"
