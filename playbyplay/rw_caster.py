@@ -647,14 +647,14 @@ AZURE_VOICES = ["en-US-GuyNeural", "en-US-DavisNeural", "en-US-JasonNeural",
 
 def load_voice_settings():
     import configparser
-    cp = configparser.ConfigParser()
+    cp = configparser.ConfigParser(interpolation=None)
     cp.read(SETTINGS, encoding="utf-8")
     return dict(cp["voice"]) if cp.has_section("voice") else {}
 
 
 def save_voice_settings(values):
     import configparser
-    cp = configparser.ConfigParser()
+    cp = configparser.ConfigParser(interpolation=None)
     cp["voice"] = values
     with open(SETTINGS, "w", encoding="utf-8") as f:
         cp.write(f)
