@@ -73,9 +73,9 @@ def load_csv(path):
 
 # ---------------------------------------------------------------- scoring one race
 def score_race(rows, cfg, mult=1):
-    """mult = points multiplier for the round (e.g. 2 for a double-points finale); applies to position and bonus points."""
+    """mult = multiplier for finishing-position points (e.g. 2 for a double-points finale); bonuses stay at face value."""
     table = [p * mult for p in cfg["points"]]
-    bonus = {k: v * mult for k, v in cfg["bonus"].items()}
+    bonus = cfg["bonus"]
     rows = sorted(rows, key=lambda r: r["pos"])
     lead_laps = max((r["laps"] for r in rows), default=0)
     ran = [r for r in rows if r["laps"] > 0]           # 0 laps = no points at all
@@ -210,7 +210,7 @@ def page(cfg, rounds, table):
                      f'<small>{e(r["layout"])} · {r["date"]}{" · double points" if r.get("multiplier", 1) == 2 else ""}</small></h3><div class="scroll"><table>'
                      f'<tr><th>Pos</th><th>Driver</th><th>Start</th><th>Laps</th><th>Inc</th><th>Best lap</th>'
                      f'<th>Pts</th><th>Bonus</th><th>Total</th></tr>{rows}</table></div></section>')
-    extra = "".join(f" <b>Round {r['round']} ({e(r['track'])} {e(r['layout'])}) pays {'double' if r.get('multiplier') == 2 else str(r.get('multiplier')) + 'x'} points, bonuses included{', and can’t be dropped' if r.get('no_drop') else ''}.</b>"
+    extra = "".join(f" <b>Round {r['round']} ({e(r['track'])} {e(r['layout'])}) pays {'double' if r.get('multiplier') == 2 else str(r.get('multiplier')) + 'x'} finishing points (bonuses stay +1){', and can’t be dropped' if r.get('no_drop') else ''}.</b>"
                     for r in rounds if r.get("multiplier", 1) != 1)
     pts = " · ".join(f"{i+1}st {p}" if i == 0 else f"{p}" for i, p in enumerate(cfg["points"]))
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
