@@ -1,0 +1,3 @@
+seasons/*/out/
+.discord-webhook*
+__pycache__/
