@@ -482,6 +482,8 @@ class Caller:
         self.battle_pairs = set()
         self.off_t = {}
         self.last_words = {}
+        self.aftermath = []
+        self.benefit_called = {}
         self.incident_log = []
         self.last_incident_call = -1e9
         self.chaos_called = -1e9
@@ -889,6 +891,60 @@ class Caller:
                 self.off[c.idx] = False
         return calls
 
+    def _same_wreck(self, key, s):
+        """True if one of these cars was just in a called contact: same wreck,
+        so add them to it instead of calling it again."""
+        for a in self.aftermath:
+            if s.t - a["t"] < 10 and a["involved"] & set(key):
+                a["involved"] |= set(key)
+                a["behind"] -= set(key)
+                return True
+        return False
+
+    def _watch_aftermath(self, live, s, involved):
+        """After contact, watch for cars slipping past the ones involved."""
+        order = [c.idx for c in live]
+        worst = max(order.index(i) for i in involved if i in order)
+        self.aftermath.append({"t": s.t, "involved": involved,
+                               "behind": set(order[worst + 1:worst + 8]),
+                               "seen": {}, "called": set()})
+
+    def _aftermath(self, live, s):
+        calls = []
+        order = [c.idx for c in live]
+        self.aftermath = [a for a in self.aftermath if s.t - a["t"] < 20]
+        for a in self.aftermath:
+            for b in a["behind"] - a["called"]:
+                if b not in order or self.cars[b].on_pit:
+                    continue
+                if s.t - self.benefit_called.get(b, -1e9) < 20:
+                    continue
+                passed = [i for i in a["involved"]
+                          if i in order and order.index(b) < order.index(i)]
+                if not passed:
+                    a["seen"].pop(b, None)
+                    continue
+                first_seen = a["seen"].setdefault(b, s.t)
+                if s.t - first_seen < 1.5:           # make sure it sticks
+                    continue
+                a["called"].add(b)
+                self.benefit_called[b] = s.t
+                for i in passed:                     # don't call it twice
+                    self.pair_called[frozenset((b, i))] = s.t
+                pos = order.index(b) + 1
+                who = ("both of them" if len(passed) == len(a["involved"]) > 1
+                       else self.name(passed[0]))
+                calls.append(Call(self.pick("aftermath", [
+                    f"And {self.name(b)} slips by {who} into P{pos}!",
+                    f"{self.name(b)} takes advantage, past {who} for P{pos}!",
+                    f"In comes {self.name(b)} to pick up the pieces, by {who} "
+                    f"for P{pos}!",
+                ]), 2 if pos <= 15 else 0, "aftermath"))
+                if len(a["called"]) >= 3:            # enough, let's move on
+                    a["behind"] = set()
+                    break
+        return calls
+
     def _incidents(self, live, s):
         """Spins, contact and big position losses. iRacing doesn't tell a
         spectator about other drivers' incidents, so these come from cars
@@ -931,9 +987,10 @@ class Caller:
                     break
             if partner:
                 key = frozenset((c.idx, partner.idx))
-                if key in self.contact_called:
+                if key in self.contact_called or self._same_wreck(key, s):
                     continue
                 self.contact_called.add(key)
+                self._watch_aftermath(live, s, {c.idx, partner.idx})
                 calls.append(Call(f"CONTACT! {partner.name} and {c.name} "
                                   f"tangle, both cars slowed!", 3, "contact"))
             elif self.now - self.off_t.get(c.idx, -1e9) > 6:   # not just called "off"
@@ -944,6 +1001,7 @@ class Caller:
                     f"Big moment for {c.name}, nearly stopped on track in P{p}.",
                     f"{c.name} loops it from P{p}!",
                 ]), 2 if pos < 10 else 0 if pos < 15 else -1, "spin"))
+        calls += self._aftermath(live, s)
         # incident points, when iRacing shares them (league admins can see them)
         jumps = []
         for c in live:
@@ -963,9 +1021,10 @@ class Caller:
                 other = next((o for t, o in self.contact_4x
                               if o.idx != c.idx), None)
                 key = frozenset((c.idx, other.idx)) if other else frozenset((c.idx,))
-                if key in self.contact_called:
+                if key in self.contact_called or self._same_wreck(key, s):
                     continue
                 self.contact_called.add(key)
+                self._watch_aftermath(live, s, set(key))
                 if other:
                     calls.append(Call(f"CONTACT! 4x for both {other.name} and "
                                       f"{c.name}!", 3, "contact"))
