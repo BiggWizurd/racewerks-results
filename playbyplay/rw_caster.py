@@ -1895,8 +1895,9 @@ def note_replay(s, sim=False):
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "Merlin replay notes.txt"), "a",
                   encoding="utf-8") as f:
-            f.write(f"{time.time():.1f} {num} {t:.1f} "
-                    f"{'R' if s.in_replay else 'L'}\n")   # L = live, voice on it
+            cam = s.entries.get(s.cam_car, "") if s.cam_car >= 0 else ""
+            f.write(f"{time.time():.1f} {num} {t:.1f} "      # L = live, voice on it
+                    f"{'R' if s.in_replay else 'L'} {cam.replace(' ', '_')}\n")
     except OSError:
         pass
 

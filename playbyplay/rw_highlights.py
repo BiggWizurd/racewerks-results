@@ -230,10 +230,11 @@ def read_notes(path=None):
         with open(os.path.join(HERE, "Highlights", NOTES), encoding="utf-8") as f:
             for line in f:
                 p = line.split()
-                if len(p) in (3, 4):
+                if 3 <= len(p) <= 5:       # + live flag, + car on camera
                     try:
                         out.append((float(p[0]), int(p[1]), float(p[2]),
-                                    p[3] == "L" if len(p) == 4 else False))
+                                    len(p) > 3 and p[3] == "L",
+                                    p[4].replace("_", " ") if len(p) > 4 else ""))
                     except ValueError:
                         pass
     except OSError:
@@ -282,11 +283,26 @@ def recorded_live(notes, start, end):
     return bool(inside) and sum(inside) > len(inside) / 2
 
 
+def mentions(text, names):
+    """Does a call name one of these drivers (full, first, last or nickname)?"""
+    import rw_caster
+    words = set(re.findall(r"[\w'-]+", text.lower()))
+    low = text.lower()
+    for full in names:
+        parts = full.lower().split()
+        nick = rw_caster.nicknames().get(" ".join(parts), "").lower()
+        if full.lower() in low or (nick and nick in low):
+            return True
+        if parts and (parts[0] in words or parts[-1] in words):
+            return True
+    return False
+
+
 def match_calls(notes, calls, start, end):
     """Calls that happen inside the clip, as (seconds into clip, lap, text)."""
     found = []
     seen = set()
-    for (w0, n0, r0, _), (w1, n1, r1, _) in zip(notes, notes[1:]):
+    for (w0, n0, r0, *_), (w1, n1, r1, *_) in zip(notes, notes[1:]):
         if w1 < start - 2 or w0 > end or n0 != n1 or not 0 < r1 - r0 < 6:
             continue                              # skip jumps in the replay
         for i, (num, t, lap, text) in enumerate(calls):
@@ -297,6 +313,11 @@ def match_calls(notes, calls, start, end):
                 seen.add(i)
                 found.append((max(at, 0.0), lap, text))
     found.sort()
+    # Only what's on screen: if we know which car the camera showed, keep the
+    # calls that mention it (a lead change up front isn't in a midfield clip).
+    cams = {n[4] for n in notes if len(n) > 4 and n[4] and start <= n[0] <= end}
+    if cams:
+        found = [f for f in found if mentions(f[2], cams)]
     keep = []                                     # at most 3, 4s apart
     for f in found:
         if len(keep) < 3 and (not keep or f[0] - keep[-1][0] >= 4):
