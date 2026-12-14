@@ -63,6 +63,7 @@ class Snapshot:
     kind: str = "race"               # 'race', 'qualify' or 'other'
     cam_car: int = -1                # car the broadcast camera is showing
     est_lap: float = 0.0             # iRacing's estimate of a lap, seconds
+    grid: list = field(default_factory=list)   # starting order, car idx
     session: int = 0
 
 
@@ -148,6 +149,9 @@ class IracingSource:
         last = ir["CarIdxLastLapTime"] or []
         f2 = ir["CarIdxF2Time"] or []
 
+        grid = [r.get("CarIdx") for r in sorted(
+            ((ir["QualifyResultsInfo"] or {}).get("Results") or []),
+            key=lambda r: r.get("Position", 999)) if r.get("CarIdx") is not None]
         inc = {}
         for r in (sess.get("ResultsPositions") or []):   # updated at the line
             if r.get("CarIdx") is not None:
@@ -175,7 +179,7 @@ class IracingSource:
         return Snapshot(
             t=ir["SessionTime"] or 0.0, is_race=is_race, state=state,
             est_lap=float((ir["DriverInfo"] or {}).get("DriverCarEstLapTime") or 0),
-            kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
+            grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
             is not None else -1,
             green=bool(flags & F.green), white=bool(flags & F.white),
             caution=bool(flags & (F.caution | F.caution_waving)),
@@ -225,7 +229,8 @@ class SimSource:
     def snapshot(self):
         now = self.clock()
         dt = (now - self.real0) * self.speed - self.t
-        if self.state == "waiting" and self.t + dt > 5:
+        wait = 200 if self.kind == "race" else 5      # time to read the grid
+        if self.state == "waiting" and self.t + dt > wait:
             self.state = "racing"
         while dt > 0:
             step = min(dt, 0.5)
@@ -250,6 +255,8 @@ class SimSource:
             self.cam = min(gaps)[1] if gaps else 0
         return Snapshot(
             t=self.t, is_race=True, state=self.state, session=2,
+            grid=[c["car"].idx for c in sorted(self.cars,
+                                               key=lambda c: -c["car"].pct)],
             cam_car=getattr(self, "cam", -1),
             green=self.state == "racing",
             white=self.state == "racing" and leader.laps == self.total - 1,
@@ -458,6 +465,7 @@ class Caller:
         self.pair_called = {}
         self.reached = {}
         self.green_t = None
+        self.grid_called = False
         self.known_names = getattr(self, "known_names", {})
         self.last_talk = 0.0
         self.now = 0.0
@@ -553,6 +561,8 @@ class Caller:
         order = [c.idx for c in live]
 
         if not self.started:
+            if s.state == "waiting" and not self.grid_called:
+                calls += self._grid(s)
             if s.state == "racing" and s.green:
                 self.started = True
                 self.green_t = s.t
@@ -589,6 +599,34 @@ class Caller:
         elif s.state == "racing" and s.t - self.last_talk > self.FILL_AFTER:
             self.last_talk = s.t
             calls += self._filler(live, s)
+        return calls
+
+    def _grid(self, s):
+        """Read the starting order while the cars line up."""
+        grid = [i for i in s.grid if i in self.cars]
+        if len(grid) < 2:
+            return []
+        self.grid_called = True
+        names = [self.name(i) for i in grid]
+        calls = [Call("Starting grid: " + ", ".join(
+            f"{n + 1}. {last_name(x)}" for n, x in enumerate(names[:10])),
+            2, "grid",
+            f"Let's run through the starting order. On pole, {names[0]}. "
+            f"Alongside, {names[1]}.")]
+        rows = ["two", "three", "four", "five"]
+        n = 2
+        for word in rows:
+            pair = names[n:n + 2]
+            if not pair:
+                break
+            calls.append(Call(f"Row {word}: " + " and ".join(pair) + ".",
+                              0, "grid"))
+            n += 2
+        rest = names[n:]
+        while rest:
+            lead = "Then" if len(rest) > 8 else "And rounding out the field"
+            chunk, rest = rest[:8], rest[8:]
+            calls.append(Call(f"{lead}, " + ", ".join(chunk) + ".", 0, "grid"))
         return calls
 
     FILL_AFTER = 40            # seconds of silence before the voice fills in
@@ -662,7 +700,7 @@ class Caller:
             ideas.append(f"Closest fight on track right now is for P{i + 1}: "
                          f"{racing[i + 1].name} is {g:.1f} seconds behind "
                          f"{racing[i].name}.")
-        if len(racing) > 2:
+        if len(racing) > 2 and racing[2].behind_leader - second.behind_leader >= 0.1:
             third = racing[2]
             ideas.append(f"{third.name} holds the last podium spot, "
                          f"{third.behind_leader - second.behind_leader:.1f} "
@@ -1245,7 +1283,7 @@ class Voice:
         cfg = load_voice_settings()
         kind = "Azure natural voice" if cfg.get("engine") == "azure" else "Windows voice"
         print(f"Voice: {kind}.")
-        self.q = queue.Queue(maxsize=3)
+        self.q = queue.Queue(maxsize=8)
         self.speaking = False
         threading.Thread(target=self._run, daemon=True).start()
 
