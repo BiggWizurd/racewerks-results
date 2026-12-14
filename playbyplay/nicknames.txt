@@ -1,0 +1,5 @@
+# League nicknames Merlin uses during the racing action.
+# One driver per line: iRacing name = nickname
+# Drivers not listed get their first name (or full name if two share it).
+# Example (remove the # to use it):
+# Ron Giovo = BiggWizurd

@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TAG = "🏁"
@@ -93,7 +93,44 @@ def first(name):
     return name.split()[0] if name else name
 
 
+NICKNAMES = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "nicknames.txt")
+_nick = {"mtime": None, "map": {}}
+
+
+def nicknames():
+    """League nicknames from nicknames.txt: one 'iRacing name = nickname'
+    per line. Re-read whenever Ron saves the file."""
+    try:
+        mt = os.path.getmtime(NICKNAMES)
+    except OSError:
+        return {}
+    if mt != _nick["mtime"]:
+        m = {}
+        with open(NICKNAMES, encoding="utf-8-sig", errors="ignore") as f:
+            for line in f:
+                if "=" in line and not line.lstrip().startswith("#"):
+                    full, _, nick = line.partition("=")
+                    if full.strip() and nick.strip():
+                        m[" ".join(full.split()).lower()] = nick.strip()
+        _nick.update(mtime=mt, map=m)
+    return _nick["map"]
+
+
+def race_name(full, everyone):
+    """What Merlin calls a driver mid-race: the league nickname, else the
+    first name, else the full name if two drivers share that first name."""
+    nick = nicknames().get(" ".join(full.split()).lower())
+    if nick:
+        return nick
+    first = full.split()[0] if full.split() else full
+    same = sum(1 for n in everyone if n.split()[:1] == [first])
+    return first if same <= 1 else full
+
+
 def last_name(name):
+    if name in nicknames().values():      # "The Vin" stays "The Vin"
+        return name
     parts = name.split()
     return parts[-1] if parts else name
 
@@ -703,11 +740,15 @@ class Caller:
         calls = []
         if not s or not s.is_race:
             return calls
-        self.cars = {c.idx: c for c in s.cars}
         for i, n in s.entries.items():
             self.known_names.setdefault(i, n)
         for c in s.cars:
             self.known_names[c.idx] = c.name
+        if self.started and s.state == "racing":     # first names / nicknames
+            names = set(self.known_names.values()) | {c.name for c in s.cars}
+            s = replace(s, cars=[replace(c, name=race_name(c.name, names))
+                                 for c in s.cars])
+        self.cars = {c.idx: c for c in s.cars}
         self._estimate_gaps(s)
         for c in s.cars:                 # when each car completed each lap
             if self.reached.get(c.idx, (None,))[0] != c.laps:
