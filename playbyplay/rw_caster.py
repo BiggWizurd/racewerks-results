@@ -715,9 +715,13 @@ class Caller:
                             and had[0] - c.best >= 0.05
                             and s.t - self.fastlap_called > 240):
                         self.fastlap_called = s.t
-                        calls.append(Call(
-                            f"Purple lap! {c.name} sets the fastest lap of "
-                            f"the race, {fmt_lap(c.best)}.", 1, "fastlap"))
+                        calls.append(Call(random.choice([
+                            f"New fastest lap! {c.name} goes {fmt_lap(c.best)}.",
+                            f"{c.name} sets a new fastest lap of the race, "
+                            f"{fmt_lap(c.best)}.",
+                            f"Fastest lap of the race now belongs to {c.name}, "
+                            f"{fmt_lap(c.best)}!",
+                        ]), 1, "fastlap"))
             lap = self.leader_laps
             if (self.recap_every and lap - self.last_recap_lap >= self.recap_every
                     and (not s.total_laps or lap < s.total_laps - 1)):
