@@ -473,10 +473,49 @@ class Caller:
         self.screen_called = {}
         self.battle_pairs = set()
         self.off_t = {}
+        self.last_words = {}
+        self.incident_log = []
+        self.last_incident_call = -1e9
+        self.chaos_called = -1e9
         self.contact_4x = []
         self.drop_called = {}
         self.last_lead_gap = None
         self.fill_turn = 0
+
+    def pick(self, kind, options):
+        """A random wording that isn't the one used last time for this kind."""
+        last = self.last_words.get(kind)
+        choices = [o for o in options if o.split()[0] != last] or options
+        text = random.choice(choices)
+        self.last_words[kind] = text.split()[0]
+        return text
+
+    INCIDENT_KINDS = ("off", "spin", "drop", "midfield")
+
+    def _declutter(self, calls, s):
+        """Keep the commentary readable when lots is going wrong at once."""
+        kept = []
+        for c in calls:
+            if c.kind not in self.INCIDENT_KINDS or c.priority >= 3:
+                kept.append(c)
+                continue
+            if c.priority == 0 and c.kind != "midfield":
+                continue                         # incidents outside the top 10
+            self.incident_log.append(s.t)
+            spacing = 25 if s.t - self.chaos_called < 90 else 12   # busier = pickier
+            if s.t - self.last_incident_call >= spacing:
+                self.last_incident_call = s.t
+                kept.append(c)
+        self.incident_log = [t for t in self.incident_log if s.t - t < 30]
+        if (len(self.incident_log) >= 5
+                and s.t - self.chaos_called > 90):
+            self.chaos_called = s.t
+            kept.append(Call(self.pick("chaos", [
+                "Cars going off all over the place, it's getting messy out there!",
+                "It's chaos out there, drivers are struggling for grip everywhere!",
+                "Lots of drivers finding the limit, and the runoff, right now.",
+            ]), 1, "chaos"))
+        return kept
 
     def name(self, idx):
         c = self.cars.get(idx)
@@ -542,6 +581,7 @@ class Caller:
                 calls += self._incidents(live, s)
             calls += self._caution(s)
         calls += self._finish(live, s)
+        calls = self._declutter(calls, s)
         if not calls and s.state == "racing" and self.leader_laps >= 1:
             calls += self._on_screen(live, s)
         if calls:
@@ -799,9 +839,13 @@ class Caller:
                 if c.idx in self.slow:          # already called as a spin
                     continue
                 self.off_t[c.idx] = self.now
-                calls.append(Call(random.choice([
-                    f"Trouble! {c.name} goes off from P{pos + 1}!",
-                    f"{c.name} puts it in the grass, running P{pos + 1}!",
+                p = pos + 1
+                calls.append(Call(self.pick("off", [
+                    f"{c.name} runs wide and goes off from P{p}.",
+                    f"Off goes {c.name}, running P{p}.",
+                    f"{c.name} drops a wheel and is in the grass from P{p}.",
+                    f"A moment for {c.name}, off the track in P{p}.",
+                    f"{c.name} takes a trip through the runoff from P{p}.",
                 ]), 2 if pos < 5 else 0, "off"))
             elif not c.off_track:
                 self.off[c.idx] = False
@@ -855,11 +899,12 @@ class Caller:
                 calls.append(Call(f"CONTACT! {partner.name} and {c.name} "
                                   f"tangle, both cars slowed!", 3, "contact"))
             elif self.now - self.off_t.get(c.idx, -1e9) > 6:   # not just called "off"
-                calls.append(Call(random.choice([
-                    f"{c.name} spins from P{pos + 1}!",
-                    f"Oh, {c.name} is around! Spun out from P{pos + 1}.",
-                    f"{c.name} is in trouble, nearly stopped on track "
-                    f"in P{pos + 1}!",
+                p = pos + 1
+                calls.append(Call(self.pick("spin", [
+                    f"{c.name} spins from P{p}!",
+                    f"Oh, {c.name} is around! Spun from P{p}.",
+                    f"Big moment for {c.name}, nearly stopped on track in P{p}.",
+                    f"{c.name} loops it from P{p}!",
                 ]), 2 if pos < 10 else 0, "spin"))
         # incident points, when iRacing shares them (league admins can see them)
         jumps = []
