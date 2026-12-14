@@ -950,8 +950,12 @@ class Caller:
                     and s.t - self.drop_called.get(c.idx, -1e9) > 30
                     and s.t - self.spun_at.get(c.idx, -1e9) > 20):
                 self.drop_called[c.idx] = s.t
-                calls.append(Call(f"{c.name} drops from P{best_pos + 1} to "
-                                  f"P{pos + 1}! That's costly.",
+                lost = pos - best_pos
+                calls.append(Call(self.pick("drop", [
+                    f"{c.name} drops from P{best_pos + 1} to P{pos + 1}.",
+                    f"{c.name} loses {lost} places, now down in P{pos + 1}.",
+                    f"{c.name} falls back to P{pos + 1}, losing {lost} spots.",
+                ]),
                                   2 if best_pos < 10 else 0, "drop"))
         return calls
 
