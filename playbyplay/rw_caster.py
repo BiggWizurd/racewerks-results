@@ -56,7 +56,7 @@ class Snapshot:
     white: bool = False
     caution: bool = False
     total_laps: int = 0              # 0 = timed race
-    time_left: float = -1.0
+    time_left: float = None          # seconds, None = unknown
     track: str = ""
     cars: list = field(default_factory=list)
     official_finish: list = field(default_factory=list)   # car idx in order
@@ -171,7 +171,7 @@ class IracingSource:
             is not None else -1,
             green=bool(flags & F.green), white=bool(flags & F.white),
             caution=bool(flags & (F.caution | F.caution_waving)),
-            total_laps=total, time_left=ir["SessionTimeRemain"] or -1,
+            total_laps=total, time_left=ir["SessionTimeRemain"],
             track=(ir["WeekendInfo"] or {}).get("TrackDisplayName", ""),
             cars=cars, official_finish=finish)
 
@@ -736,7 +736,12 @@ class Caller:
                         + " leads ".join(names) + ".")
                 calls.append(Call(f"Lap {lap}{of} running order: {top}", 2,
                                   "recap", said))
-        if s.white and not self.white_called:
+        last_lap = (s.white                                     # iRacing's flag
+                    or (s.total_laps and leader.laps == s.total_laps - 1)
+                    or (not s.total_laps and s.time_left is not None
+                        and s.time_left <= 0.5
+                        and self.leader_laps >= 1))           # timed race, clock ran out
+        if last_lap and s.state == "racing" and not self.white_called:
             self.white_called = True
             gap = live[1].behind_leader - leader.behind_leader if len(live) > 1 else 0
             calls.append(Call(f"WHITE FLAG! Final lap. {leader.name} leads "
