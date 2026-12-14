@@ -634,7 +634,7 @@ class Caller:
             f"Look at this fight for P{p}: {front.name} defending hard from "
             f"{back.name}, just {gap:.1f}s between them!",
             f"{back.name} is trying everything to get by {front.name} for "
-            f"P{p}. {gap:.1f}s in it!",
+            f"P{p}, just {gap:.1f}s apart!",
         ]), 1, "screen")]
 
     def _filler(self, live, s):
