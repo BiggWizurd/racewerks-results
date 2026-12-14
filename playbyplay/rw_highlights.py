@@ -160,9 +160,10 @@ def read_notes(path=None):
         with open(os.path.join(HERE, "Highlights", NOTES), encoding="utf-8") as f:
             for line in f:
                 p = line.split()
-                if len(p) == 3:
+                if len(p) in (3, 4):
                     try:
-                        out.append((float(p[0]), int(p[1]), float(p[2])))
+                        out.append((float(p[0]), int(p[1]), float(p[2]),
+                                    p[3] == "L" if len(p) == 4 else False))
                     except ValueError:
                         pass
     except OSError:
@@ -204,11 +205,18 @@ def clip_window(filename, seconds):
     return t, t + seconds
 
 
+def recorded_live(notes, start, end):
+    """True if the clip was saved during the live race (OBS replay buffer):
+    Merlin's own voice is already on it, so he mustn't talk over himself."""
+    inside = [n[3] for n in notes if start <= n[0] <= end]
+    return bool(inside) and sum(inside) > len(inside) / 2
+
+
 def match_calls(notes, calls, start, end):
     """Calls that happen inside the clip, as (seconds into clip, lap, text)."""
     found = []
     seen = set()
-    for (w0, n0, r0), (w1, n1, r1) in zip(notes, notes[1:]):
+    for (w0, n0, r0, _), (w1, n1, r1, _) in zip(notes, notes[1:]):
         if w1 < start - 2 or w0 > end or n0 != n1 or not 0 < r1 - r0 < 6:
             continue                              # skip jumps in the replay
         for i, (num, t, lap, text) in enumerate(calls):
@@ -371,12 +379,13 @@ class HighlightShow:
                 break
             time.sleep(0.2)
         win = clip_window(clip, dur / 1000) if dur else None
-        lines = match_calls(notes, calls, *win) if win else []
+        live = bool(win) and recorded_live(notes, *win)
+        lines = match_calls(notes, calls, *win) if win and not live else []
 
         intro = clip_intro(clip)
         if not intro and lines and lines[0][1]:
             intro = f"Lap {lines[0][1]}."
-        if not intro and not lines:
+        if not intro and not lines and not live:
             intro = LEAD_INS[self.lead % len(LEAD_INS)]
             self.lead += 1
         if intro:
