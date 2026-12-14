@@ -29,8 +29,8 @@ Drag the box wherever you like. It stays on top and remembers its spot.
 | Back 10s | Replay the last 10 seconds |
 | ◀ Incident / Incident ▶ | Jump to the previous/next incident |
 
-The top shows the session, the clock (time left, or time gone in
-lap races), the leader's lap, LIVE or how far behind live you are,
+The top shows the session, the clock (time gone / session length, like
+RaceLab, with time left under it), the leader's lap, LIVE or how far behind live you are,
 and the car on screen.
 
 ## Keep it off the stream

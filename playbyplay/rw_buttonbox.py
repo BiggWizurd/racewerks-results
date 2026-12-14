@@ -363,8 +363,9 @@ class ButtonBox(tk.Tk):
                                   font=("Consolas", 26, "bold"))
         self.lbl_clock.pack(side="left")
         self.lbl_clock_sub = tk.Label(mid, text="", bg=PANEL, fg=DIM,
-                                      font=("Segoe UI", 9))
-        self.lbl_clock_sub.pack(side="left", anchor="s", pady=(0, 8), padx=(4, 0))
+                                      font=("Segoe UI", 10))
+        self.lbl_clock_sub.configure(justify="left")
+        self.lbl_clock_sub.pack(side="left", anchor="s", pady=(0, 6), padx=(4, 0))
         self.lbl_lap = tk.Label(mid, text="Lap -", bg=PANEL, fg=ACCENT,
                                 font=("Segoe UI", 18, "bold"))
         self.lbl_lap.pack(side="right")
@@ -648,8 +649,10 @@ class ButtonBox(tk.Tk):
         t = d.get("ReplaySessionTime") or 0.0
         length = parse_secs(sess.get("SessionTime"))
         if length and length < 100000:
-            self.lbl_clock.configure(text=clock(length - t))
-            self.lbl_clock_sub.configure(text="left")
+            # elapsed / total, like the RaceLab overlay; time left below
+            self.lbl_clock.configure(text=clock(t))
+            self.lbl_clock_sub.configure(
+                text=f"/ {clock(length)}\n{clock(length - t)} left")
         else:
             self.lbl_clock.configure(text=clock(t))
             self.lbl_clock_sub.configure(text="elapsed")
