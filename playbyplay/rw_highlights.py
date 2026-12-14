@@ -102,15 +102,40 @@ def race_folders():
     return [(n, p, c) for _, _, n, p, c in out]
 
 
-def folder_cars(path):
-    """The cars that race used (first line of its Caster log), or ''."""
+def folder_info(path):
+    """What the first line of a race's Caster log says about its series:
+    {'Cars': ..., 'Season': ..., 'Day': ...}, or {} for older logs."""
     try:
         with open(os.path.join(path, "Caster log.txt"), encoding="utf-8",
                   errors="ignore") as f:
             first = f.readline().strip()
     except OSError:
-        return ""
-    return first[6:] if first.startswith("Cars: ") else ""
+        return {}
+    if not first.startswith("Cars: "):
+        return {}
+    out = {}
+    for part in first.split(" | "):
+        k, _, v = part.partition(": ")
+        out[k] = v
+    return out
+
+
+def same_series(folders, s):
+    """Last race of the same series: same iRacing league season first, then
+    the same cars, then the same weekday (Piston Cup Saturdays, Open Wheel
+    midweek). Seasons and cars change, so each is only a hint."""
+    season = str(getattr(s, "season_id", 0) or "")
+    cars = getattr(s, "car_kind", "")
+    day = time.strftime("%A")
+    tests = [lambda i: season and i.get("Season") == season,
+             lambda i: cars and i.get("Cars") == cars,
+             lambda i: i.get("Day") == day]
+    infos = [(f, folder_info(f[1])) for f in folders]
+    for test in tests:
+        hits = [f for f, i in infos if test(i)]
+        if hits:
+            return hits
+    return folders
 
 
 def summary(folder_name, path):
@@ -335,10 +360,8 @@ class HighlightShow:
         if quiet_for < 30:
             return False
         folders = [f for f in race_folders() if f[0] != current_folder]
-        same = [f for f in folders if getattr(s, "car_kind", "")
-                and folder_cars(f[1]) == s.car_kind]
-        folders = same or folders          # same series first (Open Wheel
-        if not folders:                    # nights show Open Wheel clips)
+        folders = same_series(folders, s)  # Open Wheel nights show Open Wheel
+        if not folders:
             self.done_tonight = True
             return False
         self.done_tonight = True
