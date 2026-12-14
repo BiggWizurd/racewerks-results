@@ -210,7 +210,8 @@ class IracingSource:
             session_len=sess_len, race_label=label, more_races=more_races,
             grid_from_track=earlier_race,
             pace=st == S.parade_laps,
-            in_replay=((ir["ReplayFrameNumEnd"] or 0) > 60
+            in_replay=((ir["WeekendInfo"] or {}).get("SimMode") == "replay"
+                       or (ir["ReplayFrameNumEnd"] or 0) > 60
                        or (ir["ReplaySessionNum"] is not None
                            and ir["ReplaySessionNum"] != num)),
             track_short=(ir["WeekendInfo"] or {}).get("TrackDisplayShortName", ""),
@@ -1674,8 +1675,8 @@ def note_replay(s, sim=False):
         return
     num, t = ((s.replay_num, s.replay_t) if s.in_replay and s.replay_t >= 0
               else (s.session, s.t))
-    folder = os.path.join(HERE, "Highlights", race_folder_name(s))
-    try:
+    folder = os.path.join(HERE, "Highlights")    # one file for every race:
+    try:                                          # saved replays open later
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "Merlin replay notes.txt"), "a",
                   encoding="utf-8") as f:

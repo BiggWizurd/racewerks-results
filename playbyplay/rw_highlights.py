@@ -141,8 +141,8 @@ def clip_intro(filename):
 
 # ------------------------------------------------- what each clip shows
 #
-# While the caster runs it writes "Merlin replay notes.txt" into the race
-# folder: once a second, the clock time and where the replay (or the live
+# While the caster runs it writes "Merlin replay notes.txt" into the
+# Highlights folder: once a second, the clock time and where the replay (or the live
 # race) is. A clip's OBS name gives the clock time it was recorded, so the
 # notes tell which part of the race it shows, and the Caster log tells what
 # Merlin called at that moment.
@@ -152,15 +152,20 @@ LEAD_INS = ["Take a look at this one.", "Here's another moment from that race.",
             "Keep an eye on this one.", "Here's a good one.", "Watch this."]
 
 
-def read_notes(path):
+def read_notes(path=None):
+    """Kept in the Highlights folder itself, since a saved replay can be
+    opened any day after the race."""
     out = []
     try:
-        with open(os.path.join(path, NOTES), encoding="utf-8") as f:
+        with open(os.path.join(HERE, "Highlights", NOTES), encoding="utf-8") as f:
             for line in f:
                 p = line.split()
                 if len(p) == 3:
-                    out.append((float(p[0]), int(p[1]), float(p[2])))
-    except (OSError, ValueError):
+                    try:
+                        out.append((float(p[0]), int(p[1]), float(p[2])))
+                    except ValueError:
+                        pass
+    except OSError:
         pass
     return out
 
