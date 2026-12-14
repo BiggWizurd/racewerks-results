@@ -41,6 +41,20 @@ SRCH_PREV_INCIDENT = 8
 SRCH_NEXT_INCIDENT = 9
 
 
+LOG = os.path.join(HERE, "buttonbox_log.txt")
+
+
+def log(text):
+    """Short log of what the box sent and what iRacing showed after."""
+    try:
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 200_000:
+            os.replace(LOG, LOG + ".old")
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(time.strftime("%H:%M:%S ") + text + "\n")
+    except OSError:
+        pass
+
+
 def fail(message):
     """Show a problem in a pop-up (the launcher hides the console)."""
     try:
@@ -123,7 +137,27 @@ class Iracing:
     # -- commands
     def camera(self, car, group):
         """car: car number as text ('07') or a FOCUS_* mode."""
-        self.ir.cam_switch_num(car, group, 0)
+        if isinstance(car, int) and car < 0:
+            # Hand the car choice to iRacing's director (Most Exciting,
+            # Leader, Incidents). Send it both ways the SDK accepts so
+            # iRacing keeps following its own pick, not the last driver.
+            self._send(0, car, group)   # CamSwitchPos
+            self._send(1, car, group)   # CamSwitchNum
+        else:
+            self.ir.cam_switch_num(car, group, 0)
+        log(f"camera car={car} group={group}")
+
+    def _send(self, msg, var1, var2=0, var3=0):
+        """Broadcast an SDK message with each value packed as 16 bits."""
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        if not hasattr(self, "_msg_id"):
+            self._msg_id = user32.RegisterWindowMessageW("IRSDK_BROADCASTMSG")
+        wparam = (msg & 0xFFFF) | ((var1 & 0xFFFF) << 16)
+        lparam = (var2 & 0xFFFF) | ((var3 & 0xFFFF) << 16)
+        user32.SendNotifyMessageW(wintypes.HWND(0xFFFF), wintypes.UINT(self._msg_id),
+                                  wintypes.WPARAM(wparam), wintypes.LPARAM(lparam))
 
     def speed(self, speed):
         self.ir.replay_set_play_speed(speed, False)
@@ -472,7 +506,10 @@ class ButtonBox(tk.Tk):
 
     def set_focus(self, mode):
         self.focus_mode = mode
+        before = (self.data or {}).get("CamCarIdx", -1)
         self._switch(car=mode)
+        self.after(2000, lambda: log(
+            f"  focus {mode}: car idx {before} -> {(self.data or {}).get('CamCarIdx', -1)}"))
 
     def _switch(self, car=None, group=None):
         """Change car and/or camera, keeping whichever one isn't given."""
