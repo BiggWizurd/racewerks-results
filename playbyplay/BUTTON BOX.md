@@ -25,6 +25,7 @@ Drag the box wherever you like. It stays on top and remembers its spot.
 | ▶ | Play at normal speed |
 | ▶▶ | Fast forward: 1 click 2x, 2 clicks 4x, then 8x, 16x |
 | LIVE | Jump back to live at normal speed |
+| ◀ Lap − / Lap + ▶ | Jump back or forward one lap (of the car you're watching) |
 | Back 10s | Replay the last 10 seconds |
 | ◀ Incident / Incident ▶ | Jump to the previous/next incident |
 

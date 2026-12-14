@@ -37,6 +37,8 @@ FOCUS_EXCITING = -1
 
 # Replay search modes (irsdk_RpySrchMode)
 SRCH_TO_END = 1
+SRCH_PREV_LAP = 4
+SRCH_NEXT_LAP = 5
 SRCH_PREV_INCIDENT = 8
 SRCH_NEXT_INCIDENT = 9
 
@@ -257,6 +259,10 @@ class DemoIracing:
     def search(self, mode):
         if mode == SRCH_TO_END:
             self.rp_t, self.spd = self.live_t, 1
+        elif mode == SRCH_PREV_LAP:
+            self.rp_t = max(0.0, self.rp_t - 62)
+        elif mode == SRCH_NEXT_LAP:
+            self.rp_t = min(self.live_t, self.rp_t + 62)
         elif mode == SRCH_PREV_INCIDENT:
             self.rp_t = max(0.0, self.rp_t - 45)
         elif mode == SRCH_NEXT_INCIDENT:
@@ -418,12 +424,15 @@ class ButtonBox(tk.Tk):
             b.pack(side="left", padx=(0, 4), ipady=4)
 
         # jumps
-        row = tk.Frame(self, bg=BG)
-        row.pack(fill="x", padx=8, pady=(3, 4))
-        for text, cmd, w in (("Back 10s", lambda: self.jump(-10), 8),
-                             ("◀ Incident", lambda: self.sim.search(SRCH_PREV_INCIDENT), 9),
-                             ("Incident ▶", lambda: self.sim.search(SRCH_NEXT_INCIDENT), 9)):
-            self._btn(row, text, cmd, width=w).pack(side="left", padx=(0, 4), ipady=2)
+        for buttons in ((("◀ Lap −", lambda: self.sim.search(SRCH_PREV_LAP), 8),
+                         ("Lap + ▶", lambda: self.sim.search(SRCH_NEXT_LAP), 8),
+                         ("Back 10s", lambda: self.jump(-10), 9)),
+                        (("◀ Incident", lambda: self.sim.search(SRCH_PREV_INCIDENT), 12),
+                         ("Incident ▶", lambda: self.sim.search(SRCH_NEXT_INCIDENT), 12))):
+            row = tk.Frame(self, bg=BG)
+            row.pack(fill="x", padx=8, pady=(3, 1))
+            for text, cmd, w in buttons:
+                self._btn(row, text, cmd, width=w).pack(side="left", padx=(0, 4), ipady=2)
 
         # footer
         foot = tk.Frame(self, bg=BG)
