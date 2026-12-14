@@ -422,6 +422,9 @@ class Caller:
         self.fastlap_called = -1e9
         self.pair_called = {}
         self.reached = {}
+        self.last_talk = 0.0
+        self.last_lead_gap = None
+        self.fill_turn = 0
 
     def name(self, idx):
         c = self.cars.get(idx)
@@ -462,7 +465,63 @@ class Caller:
             calls += self._pits_and_offs(live)
             calls += self._caution(s)
         calls += self._finish(live, s)
+        if calls:
+            self.last_talk = s.t
+        elif s.state == "racing" and s.t - self.last_talk > self.FILL_AFTER:
+            self.last_talk = s.t
+            calls += self._filler(live, s)
         return calls
+
+    FILL_AFTER = 40            # seconds of silence before the voice fills in
+
+    def _filler(self, live, s):
+        """Something worth saying when nothing big is happening (voice only)."""
+        racing = [c for c in live if not c.on_pit]
+        if len(racing) < 2:
+            return []
+        lead, second = racing[0], racing[1]
+        gap = second.behind_leader - lead.behind_leader
+        ideas = []
+        trend = ""
+        if self.last_lead_gap is not None:
+            if gap > self.last_lead_gap + 0.3:
+                trend = " and pulling away"
+            elif gap < self.last_lead_gap - 0.3:
+                trend = f", but {first(second.name)} is closing in"
+        self.last_lead_gap = gap
+        ideas.append(f"{lead.name} leads {second.name} by {gap:.1f} "
+                     f"seconds{trend}.")
+        pairs = [(racing[i + 1].behind_leader - racing[i].behind_leader, i)
+                 for i in range(1, min(len(racing) - 1, 12))]
+        pairs = [p for p in pairs if 0.05 < p[0] < 1.0]
+        if pairs:
+            g, i = min(pairs)
+            ideas.append(f"Closest fight on track right now is for P{i + 1}: "
+                         f"{racing[i + 1].name} is {g:.1f} seconds behind "
+                         f"{racing[i].name}.")
+        if len(racing) > 2:
+            third = racing[2]
+            ideas.append(f"{third.name} holds the last podium spot, "
+                         f"{third.behind_leader - second.behind_leader:.1f} "
+                         f"seconds behind {first(second.name)}.")
+        if s.total_laps:
+            left = s.total_laps - self.leader_laps
+            if left > 1:
+                ideas.append(f"{left} laps to go here at {s.track}.")
+        elif s.time_left and s.time_left > 60:
+            ideas.append(f"About {int(s.time_left // 60)} minutes left in "
+                         f"this one.")
+        if self.best_lap:
+            ideas.append(f"Fastest lap so far belongs to "
+                         f"{self.name(self.best_lap[1])}, "
+                         f"{fmt_lap(self.best_lap[0])}.")
+        top = [last_name(c.name) for c in live[:5]]
+        if len(top) >= 3:
+            ideas.append(f"Top five right now: " + ", ".join(top[:-1])
+                         + f", and {top[-1]}.")
+        say = ideas[self.fill_turn % len(ideas)]
+        self.fill_turn += 1
+        return [Call(say, 0, "filler")]
 
     # -- passes and lead changes
     def _positions(self, order, s):
@@ -502,6 +561,26 @@ class Caller:
                     f"Lap {lap}: {a} moves into P{pos + 1}, {b} loses a spot.",
                 ]), 2, "pass"))
             break
+        if not calls:                  # midfield moves: voice only
+            for pos in range(3, min(10, len(order))):
+                now, before = order[pos], old[pos] if pos < len(old) else None
+                if before is None or now == before or now not in old:
+                    continue
+                if old.index(now) <= pos or before not in order[pos + 1:]:
+                    continue
+                if self.cars[now].on_pit or self.cars[before].on_pit:
+                    continue
+                pair = frozenset((now, before))
+                if s.t - self.pair_called.get(pair, -1e9) < 45:
+                    continue
+                self.pair_called[pair] = s.t
+                calls.append(Call(random.choice([
+                    f"Further back, {self.name(now)} gets by {self.name(before)} "
+                    f"for P{pos + 1}.",
+                    f"Into P{pos + 1} goes {self.name(now)}, demoting "
+                    f"{self.name(before)}.",
+                ]), 0, "midfield"))
+                break
         return calls
 
     def _battles(self, live, s):
@@ -640,7 +719,7 @@ class Throttle:
         self.waiting = []
 
     def offer(self, calls):
-        self.waiting += calls
+        self.waiting += [c for c in calls if c.priority >= 1]   # 0 = voice only
         self.waiting = [c for c in self.waiting if c.priority >= 2
                         or len(self.waiting) < 4][-6:]
 
