@@ -1327,12 +1327,14 @@ def azure_voice_list(cfg):
         short = v.get("ShortName", "")
         if "Multilingual" in short or "Dragon" in short or ":" in short:
             continue
-        if v.get("Locale") == "en-US" and short not in AZURE_VOICES:
+        if (v.get("Locale") == "en-US" and short not in AZURE_VOICES
+                and short != cfg.get("azure_voice")):
             continue                       # a few Americans are plenty
         keep.append((v["Locale"], short, "excited" if "excited" in
                      (v.get("StyleList") or []) else ""))
     order = {"en-GB": 0, "en-AU": 1, "en-US": 2}
-    return sorted(keep, key=lambda x: (order[x[0]], x[1]))
+    current = cfg.get("azure_voice")
+    return sorted(keep, key=lambda x: (x[1] != current, order[x[0]], x[1]))
 
 
 def pick_voice():
@@ -1350,7 +1352,8 @@ def pick_voice():
     try:
         for n, (loc, v, style) in enumerate(voices, 1):
             name = v.split("-")[2].replace("Neural", "")
-            print(f"{n}. {name} ({ACCENTS[loc]})")
+            now = "  <- your current voice" if v == cfg.get("azure_voice") else ""
+            print(f"{n}. {name} ({ACCENTS[loc]}){now}")
             AzureSpeaker(cfg["azure_key"], cfg["azure_region"], v, style,
                          cfg.get("azure_speed", "+8%")).speak(
                 f"This is {name}. " + SAMPLE)
