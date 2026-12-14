@@ -115,7 +115,7 @@ race uses about 5,000, so it stays free.
 2. Copy **KEY 1** from the Azure page, right-click in the black window to paste it,
    and press Enter. Then type the region (for example **eastus**) and press Enter.
 3. It checks the key and saves it in voice_settings.ini. Keep that file private.
-4. Double-click **5 - Pick a voice.bat**. You'll hear four announcer voices read the
+4. Double-click **5 - Pick a voice.bat**. You'll hear British, Australian and American announcer voices read the
    same call. Type the number of the one you like.
 
 From now on the practice race and race night use that voice. If the internet or Azure

@@ -1192,9 +1192,10 @@ class AzureSpeaker:
             "xmlns='http://www.w3.org/2001/10/synthesis' "
             "xmlns:mstts='https://www.w3.org/2001/mstts'>"
             f"<voice name='{self.voice}'>"
-            f"<mstts:express-as style='{self.style}'>"
-            f"<prosody rate='{self.speed}'>{escape(text)}</prosody>"
-            "</mstts:express-as></voice></speak>")
+            + (f"<mstts:express-as style='{self.style}'>" if self.style else "")
+            + f"<prosody rate='{self.speed}'>{escape(text)}</prosody>"
+            + ("</mstts:express-as>" if self.style else "")
+            + "</voice></speak>")
         req = urllib.request.Request(
             f"https://{self.region}.tts.speech.microsoft.com/cognitiveservices/v1",
             data=ssml.encode("utf-8"),
@@ -1307,21 +1308,59 @@ def setup_azure():
     print("\nSaved. Now double-click '5 - Pick a voice.bat' to hear the voices.")
 
 
+ACCENTS = {"en-US": "American", "en-GB": "British", "en-AU": "Australian"}
+
+
+def azure_voice_list(cfg):
+    """Male English announcer candidates, straight from Azure's own list."""
+    region = cfg["azure_region"].strip().lower().replace(" ", "")
+    req = urllib.request.Request(
+        f"https://{region}.tts.speech.microsoft.com/cognitiveservices/voices/list",
+        headers={"Ocp-Apim-Subscription-Key": cfg["azure_key"].strip(),
+                 "User-Agent": "RaceWerksCaster"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        voices = json.loads(r.read())
+    keep = []
+    for v in voices:
+        if v.get("Locale") not in ACCENTS or v.get("Gender") != "Male":
+            continue
+        short = v.get("ShortName", "")
+        if "Multilingual" in short or "Dragon" in short or ":" in short:
+            continue
+        if v.get("Locale") == "en-US" and short not in AZURE_VOICES:
+            continue                       # a few Americans are plenty
+        keep.append((v["Locale"], short, "excited" if "excited" in
+                     (v.get("StyleList") or []) else ""))
+    order = {"en-GB": 0, "en-AU": 1, "en-US": 2}
+    return sorted(keep, key=lambda x: (order[x[0]], x[1]))
+
+
 def pick_voice():
     cfg = load_voice_settings()
     if cfg.get("engine") != "azure":
         print("Set up the Azure voice first with '4 - Set up natural voice.bat'.")
         return
-    for n, v in enumerate(AZURE_VOICES, 1):
-        name = v.split("-")[2].replace("Neural", "")
-        print(f"{n}. {name}")
-        AzureSpeaker(cfg["azure_key"], cfg["azure_region"], v,
-                     cfg.get("azure_style", "excited"),
-                     cfg.get("azure_speed", "+8%")).speak(f"This is {name}. " + SAMPLE)
+    try:
+        voices = azure_voice_list(cfg)
+    except Exception as e:
+        print(f"Couldn't get Azure's voice list ({e}), using the default four.")
+        voices = [("en-US", v, "excited") for v in AZURE_VOICES]
+    print(f"You'll hear {len(voices)} voices. Press Ctrl+C to stop early "
+          "and pick.\n")
+    try:
+        for n, (loc, v, style) in enumerate(voices, 1):
+            name = v.split("-")[2].replace("Neural", "")
+            print(f"{n}. {name} ({ACCENTS[loc]})")
+            AzureSpeaker(cfg["azure_key"], cfg["azure_region"], v, style,
+                         cfg.get("azure_speed", "+8%")).speak(
+                f"This is {name}. " + SAMPLE)
+    except KeyboardInterrupt:
+        print()
     choice = input("\nType the number of the voice you like (Enter keeps "
                    f"{cfg.get('azure_voice')}): ").strip()
-    if choice.isdigit() and 1 <= int(choice) <= len(AZURE_VOICES):
-        cfg["azure_voice"] = AZURE_VOICES[int(choice) - 1]
+    if choice.isdigit() and 1 <= int(choice) <= len(voices):
+        loc, v, style = voices[int(choice) - 1]
+        cfg["azure_voice"], cfg["azure_style"] = v, style
         save_voice_settings(cfg)
     print(f"Voice set to {cfg['azure_voice']}.")
 
