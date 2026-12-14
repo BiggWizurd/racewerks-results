@@ -438,6 +438,8 @@ def speech_text(text):
                   lambda m: m.group(1) + (" second" if m.group(1) == "1"
                                           else " seconds"), text)
     text = re.sub(r"\bP(\d+)\b", r"P \1", text)
+    # "lead" in racing rhymes with "need"; voices often say the metal
+    text = re.sub(r"\b([Ll])ead(s?)\b", r"\1eed\2", text)
     return text
 
 
