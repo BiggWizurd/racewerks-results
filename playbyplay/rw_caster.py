@@ -985,6 +985,26 @@ def list_voices():
         print(voices.Item(i).GetDescription())
 
 
+# ---------------------------------------------------------------- highlight log
+
+def log_call(s, c, caller, sim=False):
+    """Keeps a list of every call with the session clock and lap, so the good
+    moments are easy to find in the replay afterwards."""
+    if sim:
+        return
+    folder = os.path.join(HERE, "Highlights logs")
+    os.makedirs(folder, exist_ok=True)
+    track = "".join(ch for ch in (s.track or "race") if ch.isalnum() or ch in " -")
+    path = os.path.join(folder, f"{time.strftime('%Y-%m-%d')} {track}.txt")
+    h, rem = divmod(int(s.t), 3600)
+    m, sec = divmod(rem, 60)
+    lap = f"lap {caller.leader_laps + 1}" if s.kind == "race" else s.kind
+    stars = {3: "***", 2: "** ", 1: "*  "}.get(c.priority, "   ")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"{stars} {time.strftime('%H:%M:%S')}  session {h}:{m:02d}:{sec:02d}"
+                f"  {lap:<8}  {c.text}\n")
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -1071,6 +1091,7 @@ def main():
             calls += quali.update(s) + caller.update(s)
             for c in calls:
                 print(f"[{time.strftime('%H:%M:%S')}] {c.text}")
+                log_call(s, c, caller, a.sim)
                 if voice:
                     voice.say(c.say_text(), urgent=c.priority >= 3)
             throttle.offer(calls)
