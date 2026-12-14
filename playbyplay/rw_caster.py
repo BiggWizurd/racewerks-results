@@ -62,7 +62,14 @@ class Snapshot:
     official_finish: list = field(default_factory=list)   # car idx in order
     kind: str = "race"               # 'race', 'qualify' or 'other'
     cam_car: int = -1                # car the broadcast camera is showing
+    est_lap: float = 0.0             # iRacing's estimate of a lap, seconds
     session: int = 0
+
+
+def clean_name(name):
+    """iRacing adds numbers to duplicate names (Gomez5); drop them."""
+    import re
+    return re.sub(r"\d+$", "", name or "").strip() or name
 
 
 def first(name):
@@ -153,7 +160,7 @@ class IracingSource:
             if i >= len(laps) or surf[i] == -1:     # not in the world
                 continue
             cars.append(Car(
-                idx=i, name=d.get("UserName", f"Car {i}"),
+                idx=i, name=clean_name(d.get("UserName", f"Car {i}")),
                 number=str(d.get("CarNumber", "")),
                 laps=max(laps[i], 0), pct=max(pct[i], 0.0),
                 on_pit=bool(pit[i]), off_track=surf[i] == 0,
@@ -167,6 +174,7 @@ class IracingSource:
 
         return Snapshot(
             t=ir["SessionTime"] or 0.0, is_race=is_race, state=state,
+            est_lap=float((ir["DriverInfo"] or {}).get("DriverCarEstLapTime") or 0),
             kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
             is not None else -1,
             green=bool(flags & F.green), white=bool(flags & F.white),
@@ -449,6 +457,7 @@ class Caller:
         self.fastlap_called = -1e9
         self.pair_called = {}
         self.reached = {}
+        self.known_names = getattr(self, "known_names", {})
         self.last_talk = 0.0
         self.now = 0.0
         self.last_pit = {}
@@ -470,13 +479,29 @@ class Caller:
 
     def name(self, idx):
         c = self.cars.get(idx)
-        return c.name if c else f"Car {idx}"
+        if c:
+            return c.name
+        return self.known_names.get(idx, f"Car {idx}")
+
+    def _estimate_gaps(self, s):
+        """Gaps from how far apart cars are on track times a typical lap.
+        iRacing's own gap numbers are often 0 for spectators."""
+        bests = sorted(c.best for c in s.cars if c.best > 0)
+        ref = bests[len(bests) // 2] if bests else (s.est_lap or 100.0)
+        if not s.cars:
+            return
+        lead = max(c.progress for c in s.cars)
+        for c in s.cars:
+            c.behind_leader = max(lead - c.progress, 0.0) * ref
 
     def update(self, s):
         calls = []
         if not s or not s.is_race:
             return calls
         self.cars = {c.idx: c for c in s.cars}
+        for c in s.cars:
+            self.known_names[c.idx] = c.name
+        self._estimate_gaps(s)
         for c in s.cars:                 # when each car completed each lap
             if self.reached.get(c.idx, (None,))[0] != c.laps:
                 self.reached[c.idx] = (c.laps, s.t)
@@ -492,7 +517,12 @@ class Caller:
                 self.started = True
                 self.order = order
                 pole = self.name(order[0]) if order else "the pole sitter"
-                laps = f"{s.total_laps} laps" if s.total_laps else "the clock"
+                if s.total_laps:
+                    laps = f"{s.total_laps} laps"
+                elif s.time_left and s.time_left > 60:
+                    laps = f"{round(s.time_left / 60)} minutes on the clock"
+                else:
+                    laps = "a timed race"
                 calls.append(Call(f"GREEN FLAG at {s.track}! {len(order)} cars, "
                                   f"{laps}. {pole} leads them into turn one!",
                                   3, "green"))
@@ -685,9 +715,9 @@ class Caller:
             gap = b.behind_leader - a.behind_leader
             key = (pos, a.idx, b.idx)
             recent = s.t - self.battle_seen.get(pos, -1e9) < 180
-            if 0 < gap < self.BATTLE_GAP:
+            if 0.05 < gap < self.BATTLE_GAP:
                 self.battle_pairs.add(frozenset((a.idx, b.idx)))
-            if 0 < gap < self.BATTLE_GAP and key not in self.battle_seen \
+            if 0.05 < gap < self.BATTLE_GAP and key not in self.battle_seen \
                     and not recent:
                 self.battle_seen[key] = True
                 self.battle_seen[pos] = s.t
@@ -707,7 +737,7 @@ class Caller:
         leader = live[0]
         if leader.laps > self.leader_laps:
             self.leader_laps = leader.laps
-            for c in live:          # fastest lap of the race
+            for c in live if s.state == "racing" else []:   # fastest lap
                 if c.best > 0 and (self.best_lap is None
                                    or c.best < self.best_lap[0] - 0.001):
                     had = self.best_lap
@@ -757,7 +787,7 @@ class Caller:
                 self.last_pit[c.idx] = self.now
             if c.on_pit and c.idx not in self.pitting:
                 self.pitting.add(c.idx)
-                if pos < 6:
+                if pos < 6 and self.leader_laps >= 1:     # not cars leaving the pits at the start
                     calls.append(Call(f"{c.name} heads down pit road from "
                                       f"P{pos + 1}.", 1, "pit"))
             elif not c.on_pit:
