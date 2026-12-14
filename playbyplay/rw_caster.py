@@ -1702,6 +1702,10 @@ def main():
     p.add_argument("--list-voices", action="store_true")
     p.add_argument("--setup-azure", action="store_true")
     p.add_argument("--pick-voice", action="store_true")
+    p.add_argument("--setup-obs", action="store_true",
+                   help="connect to OBS for Merlin's highlight segment")
+    p.add_argument("--try-highlights", action="store_true",
+                   help="play the highlight segment right now")
     p.add_argument("--save-audio", action="store_true",
                    help="save the practice race commentary as a WAV file")
     p.add_argument("--chat-gap", type=float, default=20,
@@ -1719,6 +1723,9 @@ def main():
         return pick_voice()
     if a.save_audio:
         return save_practice_audio(a.sim_laps)
+    if a.setup_obs:
+        import rw_highlights
+        return rw_highlights.setup()
 
     sim_quali = a.sim and a.sim_quali
     if sim_quali:
@@ -1747,6 +1754,43 @@ def main():
     quali = QualiCaller()
     practice = PracticeCaller()
     paused = False
+    show = None
+    last_call_wall = time.time()
+
+    def say(text):
+        print(f"[{time.strftime('%H:%M:%S')} | highlights] {text}")
+        if voice:
+            voice.say(speech_text(text))
+
+    def post(text):
+        for o in outlets:
+            o.post(text)
+
+    def wait_quiet(limit=60):
+        end = time.time() + limit
+        while voice and time.time() < end and (voice.speaking
+                                               or not voice.q.empty()):
+            time.sleep(0.2)
+
+    try:
+        import rw_highlights
+        show = rw_highlights.HighlightShow(say, post, wait_quiet)
+        if show.enabled:
+            print("OBS highlights are on: Merlin will show the last race's clips "
+                  "during practice.")
+        if a.try_highlights:
+            show.enabled = True
+            fake = Snapshot(t=999, is_race=False, kind="practice", state="racing",
+                            track="")
+            if not show.maybe_start(fake, "", 999):
+                print("No race folder with videos found in Highlights.")
+                return
+            while show.running:
+                time.sleep(0.5)
+            wait_quiet()
+            return
+    except ImportError:
+        show = None
     welcomed = None
     last_race_key = None
     try:
@@ -1786,6 +1830,16 @@ def main():
                     f"will be calling the action tonight. We're here {where}.",
                     3, "welcome"))
             calls += practice.update(s) + quali.update(s) + caller.update(s)
+            if calls:
+                last_call_wall = time.time()
+            if show and show.maybe_start(s, race_folder_name(s),
+                                         time.time() - last_call_wall):
+                calls = []
+            if show and show.running:
+                for c in calls:              # keep the log, stay off the air
+                    log_call(s, c, caller, a.sim)
+                time.sleep(0.25)
+                continue
             for c in calls:
                 print(f"[{time.strftime('%H:%M:%S')} | {stamp(s, caller)}] "
                       f"{c.text}")

@@ -144,6 +144,22 @@ as the replay shows it. Lines marked CLIP are worth a look. Save your OBS clips 
 the same folder. The pre-race show will play the videos from the newest folder and
 ignore the log.
 
+### Merlin shows last race's highlights (OBS)
+One-time setup:
+1. In OBS: **Tools > WebSocket Server Settings**, tick **Enable WebSocket server**,
+   click **Show Connect Info** and copy the password.
+2. Double-click **9 - Set up OBS highlights.bat** and paste the password. It adds a
+   scene called **RW Highlights** to OBS.
+3. Double-click **10 - Try highlights now.bat** to see and hear a run right away.
+
+On race night Merlin does it by himself once, during a quiet moment in practice
+(or qualifying): he recaps last race (winner, podium, lead changes), switches OBS
+to RW Highlights, plays up to 8 clips from the newest *previous* race folder, then
+switches back to your scene. Name a clip what happens in it, like
+"Lap 8 lead change.mkv", and Merlin says that before it plays. Clips that keep
+OBS's date-and-time name play without a comment. Live calls are only logged while
+clips are playing, and nothing starts while a replay is being scrubbed.
+
 ## Sharing a sample
 Double-click **6 - Save practice race as audio.bat**. It records a whole practice race's
 commentary, in whichever voice you've set up, to **Practice race commentary.wav** in this
