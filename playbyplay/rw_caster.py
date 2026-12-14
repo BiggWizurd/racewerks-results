@@ -949,8 +949,8 @@ class Caller:
                 calls.append(Call(random.choice([
                     f"Further back, {self.name(now)} gets by {self.name(before)} "
                     f"for P{pos + 1}.",
-                    f"Into P{pos + 1} goes {self.name(now)}, demoting "
-                    f"{self.name(before)}.",
+                    f"{self.name(now)} moves up to P{pos + 1}, and "
+                    f"{self.name(before)} drops to P{pos + 2}.",
                 ]), 0, "midfield"))
                 break
         return calls
