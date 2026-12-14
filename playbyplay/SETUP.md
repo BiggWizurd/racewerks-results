@@ -134,6 +134,10 @@ Windows voice for good, delete voice_settings.ini.
    provisional pole, big jumps into the top five, and the final pole and top five. Then it
    calls the race from the green flag.
    Close the window when the race is done.
+5. Camera: in practice and qualifying Merlin points the camera at cars worth watching
+   (close together, or on a quick run), about 20 seconds each. When a race session starts
+   he switches to Most Exciting and leaves it there. If you pick a camera or driver
+   yourself (in iRacing or with the button box), he stays out of it for 2 minutes.
 
 ## Highlights
 Each race gets its own folder in **Highlights**, for example "2026-12-19 Race at

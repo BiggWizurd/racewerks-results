@@ -75,6 +75,8 @@ class Snapshot:
     league: bool = False             # a league session (vs official/test)
     session: int = 0
     replay_num: int = -1             # session the replay is showing
+    cam_group: int = 0               # camera iRacing is using (TV1, Chase...)
+    cam_groups: list = field(default_factory=list)   # (number, name)
     replay_t: float = -1.0           # and where in it, seconds
 
 
@@ -113,6 +115,28 @@ class IracingSource:
         self.irsdk = irsdk
         self.ir = irsdk.IRSDK()
         self.connected = False
+
+    def camera(self, car, group):
+        """Point iRacing's broadcast camera at a car number ('07'), or hand
+        it back to iRacing's own director with FOCUS_EXCITING."""
+        try:
+            import ctypes
+            from ctypes import wintypes
+            u = ctypes.windll.user32
+            if not hasattr(self, "_msg"):
+                self._msg = u.RegisterWindowMessageW("IRSDK_BROADCASTMSG")
+
+            def send(msg, v1, v2):
+                u.SendNotifyMessageW(wintypes.HWND(0xFFFF), wintypes.UINT(self._msg),
+                                     wintypes.WPARAM((msg & 0xFFFF) | ((v1 & 0xFFFF) << 16)),
+                                     wintypes.LPARAM(v2 & 0xFFFF))
+            if isinstance(car, int) and car < 0:
+                send(0, car, group)              # CamSwitchPos
+                send(1, car, group)              # CamSwitchNum
+            else:
+                send(1, self.ir._pad_car_num(car), group)
+        except Exception as e:
+            print(f"  (Couldn't move the camera: {e})")
 
     def snapshot(self):
         ir = self.ir
@@ -220,6 +244,9 @@ class IracingSource:
                         is not None else -1),
             replay_t=(ir["ReplaySessionTime"] if ir["ReplaySessionTime"]
                       is not None else -1.0),
+            cam_group=ir["CamGroupNumber"] or 0,
+            cam_groups=[(g.get("GroupNum"), g.get("GroupName", "")) for g in
+                        ((ir["CameraInfo"] or {}).get("Groups") or [])],
             grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
             is not None else -1,
             green=bool(flags & F.green), white=bool(flags & F.white),
@@ -238,6 +265,16 @@ SIM_DRIVERS = ["Alex Driver", "Vinny Racer", "Shane Speed", "Frankie Fast",
 
 class SimSource:
     """A made-up Caterham race so everything can be tested without iRacing."""
+
+    def camera(self, car, group):
+        self.group = group
+        if isinstance(car, int) and car < 0:
+            self.focus = car
+            return
+        self.focus = 0
+        for c in self.cars:
+            if c["car"].number == str(car):
+                self.cam = c["car"].idx
 
     def __init__(self, laps=12, speed=20.0, seed=None, clock=time.time,
                  kind="race"):
@@ -287,8 +324,12 @@ class SimSource:
             return Snapshot(t=self.t, is_race=False, kind="qualify",
                             state=self.state, green=self.state == "racing",
                             track="Lime Rock Park", session=1,
+                            cam_car=getattr(self, "cam", -1),
+                            cam_group=getattr(self, "group", 10),
+                            cam_groups=[(10, "TV1"), (11, "Scenic"), (12, "Chase")],
                             cars=[c["car"] for c in self.cars])
-        if self.t - getattr(self, "cam_t", -1e9) > 25:     # "most exciting" cam
+        if (getattr(self, "focus", -1) == -1
+                and self.t - getattr(self, "cam_t", -1e9) > 25):  # "most exciting" cam
             self.cam_t = self.t
             order = sorted(self.cars, key=lambda c: -c["car"].progress)
             gaps = [(order[i]["car"].behind_leader - order[i - 1]["car"].behind_leader,
@@ -1644,6 +1685,104 @@ def race_time(s, caller):
     return f"{h}:{m:02d}:{sec:02d} in" if h else f"{m}:{sec:02d} in"
 
 
+FOCUS_EXCITING = -1          # iRacing's own "Most Exciting" director
+
+
+class CameraDirector:
+    """Practice and qualifying: iRacing's camera would sit on an empty bit of
+    track, so Merlin points it at cars that are worth watching. When a race
+    session starts he hands it back to iRacing's Most Exciting camera. If
+    Ron (or the button box) picks a camera, Merlin leaves it alone for a bit."""
+
+    DWELL = 20           # seconds on one car
+    BACKOFF = 120        # seconds to stay away after Ron picks a camera
+
+    def __init__(self, send, clock=time.time):
+        self.send, self.clock = send, clock
+        self.manual_until = 0.0
+        self.race_sessions = set()
+        self.reset()
+
+    def reset(self):
+        self.car = None              # car idx we're showing
+        self.since = -1e9
+        self.expect = None           # (car idx, group) we asked for
+        self.recent = []
+        self.last_pct = {}
+
+    def _group(self, s):
+        names = dict(s.cam_groups)
+        cur = names.get(s.cam_group, "")
+        boring = ("scenic", "blimp", "pit lane", "pit")
+        if cur and not any(b in cur.lower() for b in boring):
+            return s.cam_group
+        for num, name in s.cam_groups:
+            if name.upper().startswith("TV"):
+                return num
+        return s.cam_group or 1
+
+    def _manual(self, s, now):
+        if self.expect is None or now - self.since < 4:
+            return False
+        car, group = self.expect
+        moved = (s.cam_car >= 0 and s.cam_car != car) or (
+            s.cam_group and s.cam_group != group)
+        if moved:
+            self.expect = None
+            self.manual_until = now + self.BACKOFF
+            print("(Camera picked by hand - Merlin leaves it alone for 2 minutes.)")
+        return moved
+
+    def _pick(self, s, now):
+        on = [c for c in s.cars if not c.on_pit and not c.off_track]
+        moving = []
+        for c in on:
+            was = self.last_pct.get(c.idx)
+            if was is None or (c.pct - was) % 1.0 > 0.0005:
+                moving.append(c)
+        self.last_pct = {c.idx: c.pct for c in s.cars}
+        if not moving:
+            return None
+
+        def score(c):
+            close = min(((o.pct - c.pct) % 1.0 for o in moving if o is not c),
+                        default=1.0)
+            battle = close < 0.012                  # someone just up the road
+            pushing = c.best > 0 and 0 < c.last <= c.best * 1.01
+            seen = c.idx in self.recent
+            return (seen, not battle, not pushing,
+                    c.best if c.best > 0 else 9999)
+        return min(moving, key=score)
+
+    def update(self, s):
+        now = self.clock()
+        if s.in_replay:
+            self.expect = None
+            return
+        manual = self._manual(s, now)
+        if s.kind == "race":
+            if s.session not in self.race_sessions and now >= self.manual_until:
+                self.race_sessions.add(s.session)
+                self.send(FOCUS_EXCITING, self._group(s))
+                self.expect = None
+                print("(Race session: camera back on Most Exciting.)")
+            return
+        if s.kind not in ("practice", "qualify") or manual or now < self.manual_until:
+            return
+        showing = next((c for c in s.cars if c.idx == self.car), None)
+        gone = showing is None or showing.on_pit
+        if not gone and now - self.since < self.DWELL:
+            return
+        c = self._pick(s, now)
+        if c is None or (c.idx == self.car and not gone):
+            self.since = now if c else self.since
+            return
+        group = self._group(s)
+        self.send(c.number, group)
+        self.car, self.since, self.expect = c.idx, now, (c.idx, group)
+        self.recent = (self.recent + [c.idx])[-4:]
+
+
 def stamp(s, caller):
     clock = race_clock(s)
     if (not s.session_len and s.kind == "race"
@@ -1729,6 +1868,8 @@ def main():
     p.add_argument("--pick-voice", action="store_true")
     p.add_argument("--setup-obs", action="store_true",
                    help="connect to OBS for Merlin's highlight segment")
+    p.add_argument("--no-camera", action="store_true",
+                   help="don't steer the camera in practice and qualifying")
     p.add_argument("--try-highlights", action="store_true",
                    help="play the highlight segment right now")
     p.add_argument("--save-audio", action="store_true",
@@ -1781,6 +1922,15 @@ def main():
     paused = False
     show = None
     last_call_wall = time.time()
+
+    def move_camera(car, group):
+        if a.sim:
+            who = next((c.name for c in s.cars if c.number == str(car)), car) \
+                if car != FOCUS_EXCITING else "Most Exciting"
+            print(f"   [camera -> {who}]")
+        source.camera(car, group)
+    director = None if a.no_camera else CameraDirector(
+        move_camera, clock=(lambda: s.t) if a.sim else time.time)
     last_note = 0.0
 
     def say(text):
@@ -1825,6 +1975,8 @@ def main():
             if s is None:
                 time.sleep(2)
                 continue
+            if director:
+                director.update(s)
             if time.time() - last_note >= 1.0 and s.track:
                 last_note = time.time()
                 note_replay(s, a.sim)
@@ -1849,6 +2001,8 @@ def main():
                 caller.reset()
                 quali.reset()
                 practice.reset()
+                if director:
+                    director.reset()
                 last_race_key = key
             if s.track and s.track != welcomed:      # opener, once per track
                 welcomed = s.track
