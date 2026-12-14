@@ -647,6 +647,15 @@ class ButtonBox(tk.Tk):
         stype = (sess.get("SessionName") or sess.get("SessionType") or "Session").upper()
         self.lbl_session.configure(text=stype, fg=TEXT)
         t = d.get("ReplaySessionTime") or 0.0
+        if t <= 0 and snum == d.get("SessionNum", snum):
+            t = d.get("SessionTime") or 0.0     # replay clock not filled in
+        now = time.time()
+        if now - getattr(self, "_logged", 0) > 5:
+            self._logged = now
+            log(f"clock: replay session {snum} time {d.get('ReplaySessionTime')} | "
+                f"live session {d.get('SessionNum')} time {d.get('SessionTime')} | "
+                f"frames behind {d.get('ReplayFrameNumEnd')} speed {d.get('ReplayPlaySpeed')} | "
+                f"length {sess.get('SessionTime')} shown {clock(t)}")
         length = parse_secs(sess.get("SessionTime"))
         if length and length < 100000:
             # elapsed / total, like the RaceLab overlay; time left below
