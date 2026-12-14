@@ -20,6 +20,7 @@ SCENE = "RW Highlights"
 SOURCE = "RW Highlight Clip"
 VIDEO_EXT = (".mkv", ".mp4", ".mov", ".flv", ".webm")
 MAX_CLIPS = 8
+CALL_EARLY = 2.5          # live calls come a moment after the action
 MAX_SECONDS = 300            # keep the segment to about five minutes
 
 
@@ -482,7 +483,7 @@ class HighlightShow:
         while time.time() < limit:
             st = cl.get_media_input_status(SOURCE)
             cur = (st.media_cursor or 0) / 1000
-            while lines and cur >= lines[0][0] - 0.5:
+            while lines and cur >= lines[0][0] - CALL_EARLY:
                 self.say(lines.pop(0)[2])     # call it as it happens
             if st.media_state in ("OBS_MEDIA_STATE_ENDED",
                                   "OBS_MEDIA_STATE_STOPPED",
