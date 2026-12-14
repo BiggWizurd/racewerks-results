@@ -1420,6 +1420,7 @@ def main():
               "when they start...")
 
     quali = QualiCaller()
+    welcomed = None
     last_race_key = None
     try:
         while True:
@@ -1438,6 +1439,12 @@ def main():
                 caller.reset()
                 quali.reset()
                 last_race_key = key
+            if s.track and s.track != welcomed:      # opener, once per track
+                welcomed = s.track
+                calls.append(Call(
+                    "Welcome race fans to another exciting race from "
+                    f"BiggWizurdTV! We're here with RaceWerks at {s.track}.",
+                    3, "welcome"))
             calls += quali.update(s) + caller.update(s)
             for c in calls:
                 print(f"[{time.strftime('%H:%M:%S')} | {stamp(s, caller)}] "
