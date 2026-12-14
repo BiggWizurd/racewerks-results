@@ -74,6 +74,8 @@ class Snapshot:
     in_replay: bool = False          # someone is scrubbing the replay
     league: bool = False             # a league session (vs official/test)
     session: int = 0
+    replay_num: int = -1             # session the replay is showing
+    replay_t: float = -1.0           # and where in it, seconds
 
 
 def clean_name(name):
@@ -213,6 +215,10 @@ class IracingSource:
                            and ir["ReplaySessionNum"] != num)),
             track_short=(ir["WeekendInfo"] or {}).get("TrackDisplayShortName", ""),
             league=bool((ir["WeekendInfo"] or {}).get("LeagueID")),
+            replay_num=(ir["ReplaySessionNum"] if ir["ReplaySessionNum"]
+                        is not None else -1),
+            replay_t=(ir["ReplaySessionTime"] if ir["ReplaySessionTime"]
+                      is not None else -1.0),
             grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
             is not None else -1,
             green=bool(flags & F.green), white=bool(flags & F.white),
@@ -1661,6 +1667,23 @@ def race_folder_name(s):
     return f"{time.strftime('%Y-%m-%d')} {kind} at {name}"
 
 
+def note_replay(s, sim=False):
+    """Once a second, where the replay (or the live race) is, so highlight
+    clips recorded from it can be matched to Merlin's calls later."""
+    if sim:
+        return
+    num, t = ((s.replay_num, s.replay_t) if s.in_replay and s.replay_t >= 0
+              else (s.session, s.t))
+    folder = os.path.join(HERE, "Highlights", race_folder_name(s))
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "Merlin replay notes.txt"), "a",
+                  encoding="utf-8") as f:
+            f.write(f"{time.time():.1f} {num} {t:.1f}\n")
+    except OSError:
+        pass
+
+
 def log_call(s, c, caller, sim=False):
     """Keeps a list of every call with the session clock and lap, so the good
     moments are easy to find in the replay afterwards."""
@@ -1677,7 +1700,7 @@ def log_call(s, c, caller, sim=False):
         stars = "CLIP"
     with open(path, "a", encoding="utf-8") as f:
         f.write(f"{stars:<4} {time.strftime('%H:%M:%S')}  {where:<34}"
-                f"  session {h}:{m:02d}:{sec:02d}  {c.text}\n")
+                f"  session {h}:{m:02d}:{sec:02d} #{s.session}  {c.text}\n")
 
 
 # ---------------------------------------------------------------- main
@@ -1756,6 +1779,7 @@ def main():
     paused = False
     show = None
     last_call_wall = time.time()
+    last_note = 0.0
 
     def say(text):
         print(f"[{time.strftime('%H:%M:%S')} | highlights] {text}")
@@ -1799,6 +1823,9 @@ def main():
             if s is None:
                 time.sleep(2)
                 continue
+            if time.time() - last_note >= 1.0 and s.track:
+                last_note = time.time()
+                note_replay(s, a.sim)
             if s.in_replay:                  # telemetry is showing the past
                 if not paused:
                     paused = True
