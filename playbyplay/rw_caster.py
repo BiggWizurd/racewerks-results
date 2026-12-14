@@ -65,6 +65,8 @@ class Snapshot:
     est_lap: float = 0.0             # iRacing's estimate of a lap, seconds
     grid: list = field(default_factory=list)   # starting order, car idx
     session_len: float = 0.0         # full length of this session, seconds
+    track_short: str = ""            # e.g. "Lime Rock"
+    league: bool = False             # a league session (vs official/test)
     session: int = 0
 
 
@@ -184,7 +186,10 @@ class IracingSource:
         return Snapshot(
             t=ir["SessionTime"] or 0.0, is_race=is_race, state=state,
             est_lap=float((ir["DriverInfo"] or {}).get("DriverCarEstLapTime") or 0),
-            session_len=sess_len, grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
+            session_len=sess_len,
+            track_short=(ir["WeekendInfo"] or {}).get("TrackDisplayShortName", ""),
+            league=bool((ir["WeekendInfo"] or {}).get("LeagueID")),
+            grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
             is not None else -1,
             green=bool(flags & F.green), white=bool(flags & F.white),
             caution=bool(flags & (F.caution | F.caution_waving)),
@@ -1548,13 +1553,26 @@ def stamp(s, caller):
     return " | ".join(p for p in parts if p)
 
 
+def race_folder_name(s):
+    """Ron's style: '2026-12-19 Race at Paul Ricard' for league races,
+    '2026-12-13 Test at Lime Rock' for anything else."""
+    name = s.track_short or s.track or "Unknown track"
+    for junk in ("Circuit ", "Raceway", "International", "Motorsports Park",
+                 " Park"):
+        if name.replace(junk, "").strip():
+            name = name.replace(junk, "")
+    name = " ".join(name.split())
+    name = "".join(ch for ch in name if ch.isalnum() or ch in " -.'")
+    kind = "Race" if s.league else "Test"
+    return f"{time.strftime('%Y-%m-%d')} {kind} at {name}"
+
+
 def log_call(s, c, caller, sim=False):
     """Keeps a list of every call with the session clock and lap, so the good
     moments are easy to find in the replay afterwards."""
     if sim:
         return
-    track = "".join(ch for ch in (s.track or "race") if ch.isalnum() or ch in " -")
-    folder = os.path.join(HERE, "Highlights", f"{time.strftime('%Y-%m-%d')} {track}")
+    folder = os.path.join(HERE, "Highlights", race_folder_name(s))
     os.makedirs(folder, exist_ok=True)      # clips from this race go here too
     path = os.path.join(folder, "Caster log.txt")
     h, rem = divmod(int(s.t), 3600)

@@ -136,8 +136,9 @@ Windows voice for good, delete voice_settings.ini.
    Close the window when the race is done.
 
 ## Highlights
-Each race gets its own folder: **Highlights\<date> <track>** (for example
-"2026-12-19 Circuit Paul Ricard"). The caster makes it at the start and writes
+Each race gets its own folder in **Highlights**, for example "2026-12-19 Race at
+Paul Ricard" for a league race or "2026-12-13 Test at Lime Rock" for anything else.
+The caster makes it when the session starts and writes
 **Caster log.txt** there, listing every call with the lap, race time and time left
 as the replay shows it. Lines marked CLIP are worth a look. Save your OBS clips into
 the same folder. The pre-race show will play the videos from the newest folder and
