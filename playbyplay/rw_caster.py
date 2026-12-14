@@ -594,7 +594,7 @@ class QualiCaller:
                     if before[0] == c.idx:
                         msg = f"{c.name} goes even quicker! {lap}, still on pole."
                     else:
-                        msg = (f"PROVISIONAL POLE! {c.name} takes the top spot "
+                        msg = (f"{c.name} takes provisional pole "
                                f"with {lap}, {gain:.3f}s up on "
                                f"{self.names.get(before[0], 'the field')}!")
                     msg = msg[:-1] + quali_left(s) + msg[-1]
@@ -627,7 +627,7 @@ class QualiCaller:
         if rest:
             said += " Behind them, " + ", ".join(rest[:-1]) + (
                 f", and {rest[-1]}." if len(rest) > 1 else f"{rest[0]}.")
-        return [Call(f"POLE for {pole}, {fmt_lap(self.best[order[0]])}! "
+        return [Call(f"{pole} takes pole with {fmt_lap(self.best[order[0]])}! "
                      f"Top 5: {top}", 3, "pole", said)]
 
 
