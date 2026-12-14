@@ -3,3 +3,5 @@ youtube_token.json
 __pycache__/
 voice_settings.ini
 obs_settings.ini
+highlights_log.txt
+buttonbox_log.txt
