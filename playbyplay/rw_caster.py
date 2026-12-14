@@ -40,6 +40,7 @@ class Car:
     best: float = -1.0       # best lap, seconds (-1 = none)
     last: float = -1.0
     behind_leader: float = 0.0   # seconds behind the leader (estimate)
+    incidents: int = -1          # -1 = iRacing isn't sharing it with us
 
     @property
     def progress(self):
@@ -60,6 +61,7 @@ class Snapshot:
     cars: list = field(default_factory=list)
     official_finish: list = field(default_factory=list)   # car idx in order
     kind: str = "race"               # 'race', 'qualify' or 'other'
+    cam_car: int = -1                # car the broadcast camera is showing
     session: int = 0
 
 
@@ -139,6 +141,10 @@ class IracingSource:
         last = ir["CarIdxLastLapTime"] or []
         f2 = ir["CarIdxF2Time"] or []
 
+        inc = {}
+        for r in (sess.get("ResultsPositions") or []):   # updated at the line
+            if r.get("CarIdx") is not None:
+                inc[r["CarIdx"]] = r.get("Incidents", -1)
         cars = []
         for d in drivers:
             i = d.get("CarIdx", -1)
@@ -151,7 +157,9 @@ class IracingSource:
                 number=str(d.get("CarNumber", "")),
                 laps=max(laps[i], 0), pct=max(pct[i], 0.0),
                 on_pit=bool(pit[i]), off_track=surf[i] == 0,
-                best=best[i], last=last[i], behind_leader=f2[i]))
+                best=best[i], last=last[i], behind_leader=f2[i],
+                incidents=max(d.get("CurDriverIncidentCount", -1),
+                              inc.get(i, -1))))
 
         finish = []
         for r in (sess.get("ResultsPositions") or []):
@@ -159,7 +167,8 @@ class IracingSource:
 
         return Snapshot(
             t=ir["SessionTime"] or 0.0, is_race=is_race, state=state,
-            kind=kind, session=num,
+            kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
+            is not None else -1,
             green=bool(flags & F.green), white=bool(flags & F.white),
             caution=bool(flags & (F.caution | F.caution_waving)),
             total_laps=total, time_left=ir["SessionTimeRemain"] or -1,
@@ -225,8 +234,15 @@ class SimSource:
                             state=self.state, green=self.state == "racing",
                             track="Lime Rock Park", session=1,
                             cars=[c["car"] for c in self.cars])
+        if self.t - getattr(self, "cam_t", -1e9) > 25:     # "most exciting" cam
+            self.cam_t = self.t
+            order = sorted(self.cars, key=lambda c: -c["car"].progress)
+            gaps = [(order[i]["car"].behind_leader - order[i - 1]["car"].behind_leader,
+                     order[i]["car"].idx) for i in range(3, len(order))]
+            self.cam = min(gaps)[1] if gaps else 0
         return Snapshot(
             t=self.t, is_race=True, state=self.state, session=2,
+            cam_car=getattr(self, "cam", -1),
             green=self.state == "racing",
             white=self.state == "racing" and leader.laps == self.total - 1,
             total_laps=self.total, track="Lime Rock Park",
@@ -253,6 +269,16 @@ class SimSource:
             if self.rng.random() < 0.00015 * dt:
                 car.off_track = True
                 c["off_left"] = self.rng.uniform(3, 9)
+            elif self.kind == "race" and car.laps >= 1 and \
+                    self.rng.random() < 0.00005 * dt:
+                c["off_left"] = self.rng.uniform(6, 14)        # spun
+                car.incidents = max(car.incidents, 0) + 2
+                for o in self.cars:                             # car behind hits?
+                    d = car.pct - o["car"].pct
+                    if o is not c and 0 < d < 0.01 and self.rng.random() < 0.6:
+                        o["off_left"] = self.rng.uniform(4, 10)
+                        o["car"].incidents = max(o["car"].incidents, 0) + 4
+                        car.incidents += 2
             if car.pct >= 1.0:
                 car.pct -= 1.0
                 car.laps += 1
@@ -423,6 +449,21 @@ class Caller:
         self.pair_called = {}
         self.reached = {}
         self.last_talk = 0.0
+        self.now = 0.0
+        self.last_pit = {}
+        self.track_hist = {}
+        self.pos_hist = {}
+        self.slow = {}
+        self.contact_called = set()
+        self.inc = {}
+        self.spun_at = {}
+        self.cam_fight = None
+        self.cam_fight_t = 0.0
+        self.screen_called = {}
+        self.battle_pairs = set()
+        self.off_t = {}
+        self.contact_4x = []
+        self.drop_called = {}
         self.last_lead_gap = None
         self.fill_turn = 0
 
@@ -462,9 +503,14 @@ class Caller:
                 calls += self._battles(live, s)
         if s.state in ("racing", "checkered"):
             calls += self._laps(live, s)
+            self.now = s.t
             calls += self._pits_and_offs(live)
+            if s.state == "racing":
+                calls += self._incidents(live, s)
             calls += self._caution(s)
         calls += self._finish(live, s)
+        if not calls and s.state == "racing" and self.leader_laps >= 1:
+            calls += self._on_screen(live, s)
         if calls:
             self.last_talk = s.t
         elif s.state == "racing" and s.t - self.last_talk > self.FILL_AFTER:
@@ -473,6 +519,50 @@ class Caller:
         return calls
 
     FILL_AFTER = 40            # seconds of silence before the voice fills in
+
+    def _on_screen(self, live, s):
+        """Talk about what viewers are watching: the car on camera and
+        whoever it's fighting with."""
+        idxs = [c.idx for c in live]
+        if s.cam_car not in idxs:
+            return []
+        pos = idxs.index(s.cam_car)
+        cam = live[pos]
+        if cam.on_pit:
+            return []
+        rival, ahead = None, None
+        if pos > 0 and not live[pos - 1].on_pit:
+            g = cam.behind_leader - live[pos - 1].behind_leader
+            if 0.05 < g < 0.6:
+                rival, ahead, gap = live[pos - 1], True, g
+        if rival is None and pos + 1 < len(live) and not live[pos + 1].on_pit:
+            g = live[pos + 1].behind_leader - cam.behind_leader
+            if 0.05 < g < 0.6:
+                rival, ahead, gap = live[pos + 1], False, g
+        if rival is None:
+            self.cam_fight = None
+            return []
+        key = frozenset((cam.idx, rival.idx))
+        if self.cam_fight != key:
+            self.cam_fight, self.cam_fight_t = key, s.t
+            return []
+        if (s.t - self.cam_fight_t < 4          # camera has to settle first
+                or s.t - self.screen_called.get(key, -1e9) < 60
+                or s.t - self.screen_called.get("any", -1e9) < 20):
+            return []
+        front, back = (rival, cam) if ahead else (cam, rival)
+        p = pos if ahead else pos + 1          # position being fought for
+        if p <= 3 and key in self.battle_pairs:
+            return []                          # the podium battle call has it
+        self.screen_called[key] = self.screen_called["any"] = s.t
+        return [Call(random.choice([
+            f"Great scrap on your screen for P{p}! {back.name} is all over "
+            f"{front.name}, {gap:.1f}s apart.",
+            f"Look at this fight for P{p}: {front.name} defending hard from "
+            f"{back.name}, just {gap:.1f}s between them!",
+            f"{back.name} is trying everything to get by {front.name} for "
+            f"P{p}. {gap:.1f}s in it!",
+        ]), 1, "screen")]
 
     def _filler(self, live, s):
         """Something worth saying when nothing big is happening (voice only)."""
@@ -562,9 +652,11 @@ class Caller:
                 ]), 2, "pass"))
             break
         if not calls:                  # midfield moves: voice only
-            for pos in range(3, min(10, len(order))):
+            for pos in range(3, len(order)):
                 now, before = order[pos], old[pos] if pos < len(old) else None
                 if before is None or now == before or now not in old:
+                    continue
+                if pos >= 10 and s.cam_car not in (now, before):
                     continue
                 if old.index(now) <= pos or before not in order[pos + 1:]:
                     continue
@@ -592,6 +684,8 @@ class Caller:
             gap = b.behind_leader - a.behind_leader
             key = (pos, a.idx, b.idx)
             recent = s.t - self.battle_seen.get(pos, -1e9) < 180
+            if 0 < gap < self.BATTLE_GAP:
+                self.battle_pairs.add(frozenset((a.idx, b.idx)))
             if 0 < gap < self.BATTLE_GAP and key not in self.battle_seen \
                     and not recent:
                 self.battle_seen[key] = True
@@ -648,23 +742,130 @@ class Caller:
 
     def _pits_and_offs(self, live):
         calls = []
-        for pos, c in enumerate(live[:6]):
+        for pos, c in enumerate(live):
+            if c.on_pit:
+                self.last_pit[c.idx] = self.now
             if c.on_pit and c.idx not in self.pitting:
                 self.pitting.add(c.idx)
-                calls.append(Call(f"{c.name} heads down pit road from "
-                                  f"P{pos + 1}.", 1, "pit"))
+                if pos < 6:
+                    calls.append(Call(f"{c.name} heads down pit road from "
+                                      f"P{pos + 1}.", 1, "pit"))
             elif not c.on_pit:
                 self.pitting.discard(c.idx)
-            if c.off_track and not self.off.get(c.idx) \
-                    and self.leader_laps >= 1 and pos < 5:
+            if c.off_track and not self.off.get(c.idx) and self.leader_laps >= 1:
                 self.off[c.idx] = True
+                if c.idx in self.slow:          # already called as a spin
+                    continue
+                self.off_t[c.idx] = self.now
                 calls.append(Call(random.choice([
                     f"Trouble! {c.name} goes off from P{pos + 1}!",
-                    f"{c.name} puts two wheels off and is in the grass, "
-                    f"running P{pos + 1}!",
-                ]), 2, "off"))
+                    f"{c.name} puts it in the grass, running P{pos + 1}!",
+                ]), 2 if pos < 5 else 0, "off"))
             elif not c.off_track:
                 self.off[c.idx] = False
+        return calls
+
+    def _incidents(self, live, s):
+        """Spins, contact and big position losses. iRacing doesn't tell a
+        spectator about other drivers' incidents, so these come from cars
+        suddenly slowing on track and from positions lost."""
+        calls = []
+        if self.leader_laps < 1:
+            for c in live:
+                self.track_hist[c.idx] = [(s.t, c.progress)]
+            return calls
+        bests = sorted(c.best for c in live if c.best > 0)
+        ref = bests[len(bests) // 2] if bests else 100.0
+        newly = []
+        for pos, c in enumerate(live):
+            h = self.track_hist.setdefault(c.idx, [])
+            h.append((s.t, c.progress))
+            while len(h) > 2 and s.t - h[1][0] >= 2.0:
+                h.pop(0)
+            span = s.t - h[0][0]
+            if span < 1.5 or c.on_pit or s.t - self.last_pit.get(c.idx, -1e9) < 10:
+                continue
+            rate = (c.progress - h[0][1]) / span * ref   # 1.0 = normal pace
+            if rate < 0.3 and c.idx not in self.slow:
+                self.slow[c.idx] = s.t
+                newly.append((pos, c))
+            elif rate > 0.6:
+                self.slow.pop(c.idx, None)
+        for pos, c in newly:
+            ph = self.pos_hist.get(c.idx) or [(s.t, pos)]
+            pos = min(pos, min(p for _, p in ph))      # where it was before
+            self.spun_at[c.idx] = s.t
+            partner = None
+            for o in live:
+                if o.idx == c.idx or o.idx not in self.slow:
+                    continue
+                if s.t - self.slow[o.idx] > 4:
+                    continue
+                d = abs(c.pct - o.pct)
+                if min(d, 1 - d) < 0.012:
+                    partner = o
+                    break
+            if partner:
+                key = frozenset((c.idx, partner.idx))
+                if key in self.contact_called:
+                    continue
+                self.contact_called.add(key)
+                calls.append(Call(f"CONTACT! {partner.name} and {c.name} "
+                                  f"tangle, both cars slowed!", 3, "contact"))
+            elif self.now - self.off_t.get(c.idx, -1e9) > 6:   # not just called "off"
+                calls.append(Call(random.choice([
+                    f"{c.name} spins from P{pos + 1}!",
+                    f"Oh, {c.name} is around! Spun out from P{pos + 1}.",
+                    f"{c.name} is in trouble, nearly stopped on track "
+                    f"in P{pos + 1}!",
+                ]), 2 if pos < 10 else 0, "spin"))
+        # incident points, when iRacing shares them (league admins can see them)
+        jumps = []
+        for c in live:
+            if c.incidents < 0:
+                continue
+            had = self.inc.get(c.idx)
+            self.inc[c.idx] = c.incidents
+            if had is not None and c.incidents - had >= 2:
+                jumps.append((c, c.incidents - had))
+        for c, d in jumps:
+            if d >= 4:
+                self.contact_4x.append((s.t, c))
+        self.contact_4x = [(t, c) for t, c in self.contact_4x if s.t - t < 8]
+        for c, d in jumps:
+            pos = [x.idx for x in live].index(c.idx) + 1
+            if d >= 4:
+                other = next((o for t, o in self.contact_4x
+                              if o.idx != c.idx), None)
+                key = frozenset((c.idx, other.idx)) if other else frozenset((c.idx,))
+                if key in self.contact_called:
+                    continue
+                self.contact_called.add(key)
+                if other:
+                    calls.append(Call(f"CONTACT! 4x for both {other.name} and "
+                                      f"{c.name}!", 3, "contact"))
+                else:
+                    calls.append(Call(f"CONTACT! {c.name} picks up a 4x "
+                                      f"running P{pos}!", 3, "contact"))
+            elif s.t - self.slow.get(c.idx, -1e9) > 6:
+                calls.append(Call(f"{c.name} loses it, that's a 2x, "
+                                  f"running P{pos}.", 2 if pos <= 10 else 0,
+                                  "spin"))
+        # big drops: 3 or more places lost in about 20 seconds, not from a pit stop
+        for pos, c in enumerate(live):
+            ph = self.pos_hist.setdefault(c.idx, [])
+            ph.append((s.t, pos))
+            while ph and s.t - ph[0][0] > 20:
+                ph.pop(0)
+            best_pos = min(p for _, p in ph)
+            if (pos - best_pos >= 3 and not c.on_pit
+                    and s.t - self.last_pit.get(c.idx, -1e9) > 60
+                    and s.t - self.drop_called.get(c.idx, -1e9) > 30
+                    and s.t - self.spun_at.get(c.idx, -1e9) > 20):
+                self.drop_called[c.idx] = s.t
+                calls.append(Call(f"{c.name} drops from P{best_pos + 1} to "
+                                  f"P{pos + 1}! That's costly.",
+                                  2 if best_pos < 10 else 0, "drop"))
         return calls
 
     def _caution(self, s):
@@ -1079,8 +1280,10 @@ def log_call(s, c, caller, sim=False):
     m, sec = divmod(rem, 60)
     lap = f"lap {caller.leader_laps + 1}" if s.kind == "race" else s.kind
     stars = {3: "***", 2: "** ", 1: "*  "}.get(c.priority, "   ")
+    if c.kind in ("contact", "spin", "drop", "off", "lead", "pass", "win"):
+        stars = "CLIP"
     with open(path, "a", encoding="utf-8") as f:
-        f.write(f"{stars} {time.strftime('%H:%M:%S')}  session {h}:{m:02d}:{sec:02d}"
+        f.write(f"{stars:<4} {time.strftime('%H:%M:%S')}  session {h}:{m:02d}:{sec:02d}"
                 f"  {lap:<8}  {c.text}\n")
 
 
