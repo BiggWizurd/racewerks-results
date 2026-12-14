@@ -499,8 +499,8 @@ class Caller:
             if c.kind not in self.INCIDENT_KINDS or c.priority >= 3:
                 kept.append(c)
                 continue
-            if c.priority == 0 and c.kind != "midfield":
-                continue                         # incidents outside the top 10
+            if c.priority < 0:
+                continue                         # incidents outside the top 15
             self.incident_log.append(s.t)
             spacing = 25 if s.t - self.chaos_called < 90 else 12   # busier = pickier
             if s.t - self.last_incident_call >= spacing:
@@ -846,7 +846,7 @@ class Caller:
                     f"{c.name} drops a wheel and is in the grass from P{p}.",
                     f"A moment for {c.name}, off the track in P{p}.",
                     f"{c.name} takes a trip through the runoff from P{p}.",
-                ]), 2 if pos < 5 else 0, "off"))
+                ]), 2 if pos < 5 else 0 if pos < 15 else -1, "off"))
             elif not c.off_track:
                 self.off[c.idx] = False
         return calls
@@ -905,7 +905,7 @@ class Caller:
                     f"Oh, {c.name} is around! Spun from P{p}.",
                     f"Big moment for {c.name}, nearly stopped on track in P{p}.",
                     f"{c.name} loops it from P{p}!",
-                ]), 2 if pos < 10 else 0, "spin"))
+                ]), 2 if pos < 10 else 0 if pos < 15 else -1, "spin"))
         # incident points, when iRacing shares them (league admins can see them)
         jumps = []
         for c in live:
@@ -937,7 +937,8 @@ class Caller:
             elif s.t - self.slow.get(c.idx, -1e9) > 6:
                 calls.append(Call(f"{c.name} loses it, that's a 2x, "
                                   f"running P{pos}.", 2 if pos <= 10 else 0,
-                                  "spin"))
+                                  "spin") if pos <= 15 else None)
+        calls = [c for c in calls if c]
         # big drops: 3 or more places lost in about 20 seconds, not from a pit stop
         for pos, c in enumerate(live):
             ph = self.pos_hist.setdefault(c.idx, [])
@@ -956,7 +957,7 @@ class Caller:
                     f"{c.name} loses {lost} places, now down in P{pos + 1}.",
                     f"{c.name} falls back to P{pos + 1}, losing {lost} spots.",
                 ]),
-                                  2 if best_pos < 10 else 0, "drop"))
+                                  2 if best_pos < 10 else 0 if best_pos < 15 else -1, "drop"))
         return calls
 
     def _caution(self, s):
