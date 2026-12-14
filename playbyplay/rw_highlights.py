@@ -96,8 +96,10 @@ def race_folders():
         clips = sorted(f for f in os.listdir(path)
                        if f.lower().endswith(VIDEO_EXT))
         if clips:
-            out.append((name, path, clips))
-    return sorted(out)                       # names start with the date
+            newest = max(os.path.getmtime(os.path.join(path, c)) for c in clips)
+            out.append((name[:10], newest, name, path, clips))
+    out.sort()               # by the date in the name, then newest clips
+    return [(n, p, c) for _, _, n, p, c in out]
 
 
 def summary(folder_name, path):
