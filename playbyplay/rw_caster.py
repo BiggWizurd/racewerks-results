@@ -323,7 +323,8 @@ class Call:
 def speech_text(text):
     """Chat shorthand to words an announcer would say."""
     import re
-    text = text.replace(TAG, "")
+    text = text.replace(TAG, "").replace("BiggWizurdTV", "Big Wizard TV")
+    text = text.replace("BiggWizurd", "Big Wizard")
     text = re.sub(r"(\d+):(\d\d)\.(\d)\d*", r"\1 \2 point \3", text)   # 1:30.115
     text = re.sub(r"(\d+(?:\.\d+)?)s\b",
                   lambda m: m.group(1) + (" second" if m.group(1) == "1"
@@ -911,8 +912,10 @@ class Caller:
                         f"{fmt_lap(self.best_lap[0])}.")
                 said += (f" Fastest lap goes to {self.name(self.best_lap[1])}, "
                          f"{speech_text(fmt_lap(self.best_lap[0]))}.")
-            calls.append(Call(msg + " Thanks for watching RaceWerks!", 3,
-                              "podium", said + " Thanks for watching RaceWerks!"))
+            calls.append(Call(msg + " Thanks for watching RaceWerks on "
+                              "BiggWizurdTV!", 3, "podium",
+                              said + " Thanks for watching RaceWerks on "
+                              "Big Wizard TV!"))
         return calls
 
 
