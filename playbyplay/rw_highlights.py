@@ -23,6 +23,37 @@ MAX_CLIPS = 8
 MAX_SECONDS = 300            # keep the segment to about five minutes
 
 
+LOG = os.path.join(HERE, "highlights_log.txt")
+
+
+def hlog(text):
+    """What happened in OBS, step by step, for troubleshooting."""
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {text}\n")
+    except OSError:
+        pass
+
+
+def obs_report(cl):
+    try:
+        hlog(f"OBS {cl.get_version().obs_version}, studio mode "
+             f"{cl.get_studio_mode_enabled().studio_mode_enabled}, program "
+             f"'{cl.get_current_program_scene().current_program_scene_name}'")
+        items = cl.get_scene_item_list(SCENE).scene_items
+        for it in items:
+            tr = cl.get_scene_item_transform(SCENE, it["sceneItemId"]).scene_item_transform
+            hlog(f"  item {it.get('sourceName')} kind={it.get('inputKind')} "
+                 f"enabled={it.get('sceneItemEnabled')} pos=({tr.get('positionX')},"
+                 f"{tr.get('positionY')}) size=({tr.get('width')}x{tr.get('height')}) "
+                 f"bounds={tr.get('boundsType')} {tr.get('boundsWidth')}x"
+                 f"{tr.get('boundsHeight')} scale=({tr.get('scaleX')},{tr.get('scaleY')})")
+        v = cl.get_video_settings()
+        hlog(f"  canvas {v.base_width}x{v.base_height}")
+    except Exception as e:
+        hlog(f"  (report failed: {e!r})")
+
+
 def load():
     cp = configparser.ConfigParser(interpolation=None)
     cp.read(SETTINGS, encoding="utf-8")
@@ -375,8 +406,10 @@ class HighlightShow:
         cl = None
         before = None
         try:
+            hlog(f"--- start: folder '{name}', {len(clips)} clips")
             cl = connect(self.cfg)
             ensure_scene(cl)
+            obs_report(cl)
             track, intro = summary(name, path)
             self.post(f"📺 Highlights from last time at {track}, coming up!")
             self.say(intro)
@@ -384,6 +417,8 @@ class HighlightShow:
             before = cl.get_current_program_scene().current_program_scene_name
             idle = idle_videos(cl, before)
             cl.set_current_program_scene(SCENE)
+            hlog(f"switched from '{before}' to '{SCENE}', now "
+                 f"'{cl.get_current_program_scene().current_program_scene_name}'")
             start = time.time()
             notes, calls = read_notes(path), read_calls(path)
             self.lead = 0
@@ -394,6 +429,8 @@ class HighlightShow:
             self.say(f"And that's the look back at {track}. Back to {kind} "
                      "we go!")
         except Exception as e:
+            import traceback
+            hlog("ERROR " + traceback.format_exc())
             print(f"  (Highlights couldn't run: {e})")
         finally:
             try:
@@ -417,6 +454,15 @@ class HighlightShow:
             if dur:
                 break
             time.sleep(0.2)
+        try:
+            full = os.path.join(folder, clip)
+            st0 = cl.get_media_input_status(SOURCE)
+            set_now = cl.get_input_settings(SOURCE).input_settings.get("local_file")
+            hlog(f"clip {clip}: exists={os.path.exists(full)} "
+                 f"size={os.path.getsize(full) if os.path.exists(full) else 0} "
+                 f"state={st0.media_state} duration={dur} source_file={set_now}")
+        except Exception as e:
+            hlog(f"clip {clip}: (status failed: {e!r})")
         win = clip_window(clip, dur / 1000) if dur else None
         live = bool(win) and recorded_live(notes, *win)
         lines = match_calls(notes, calls, *win) if win and not live else []
@@ -441,6 +487,7 @@ class HighlightShow:
             if st.media_state in ("OBS_MEDIA_STATE_ENDED",
                                   "OBS_MEDIA_STATE_STOPPED",
                                   "OBS_MEDIA_STATE_ERROR"):
+                hlog(f"  ended: {st.media_state} at {cur:.1f}s")
                 break
             d = st.media_duration or 0
             if d and st.media_cursor and st.media_cursor >= d - 150:
