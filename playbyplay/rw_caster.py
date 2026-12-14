@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TAG = "🏁"
+CASTER = "Merlin"            # the broadcaster's on-air name
 
 
 # ---------------------------------------------------------------- snapshots
@@ -66,6 +67,10 @@ class Snapshot:
     grid: list = field(default_factory=list)   # starting order, car idx
     session_len: float = 0.0         # full length of this session, seconds
     track_short: str = ""            # e.g. "Lime Rock"
+    race_label: str = "race"         # 'race', 'sprint' or 'feature'
+    more_races: bool = False         # another race session follows this one
+    grid_from_track: bool = False    # grid isn't qualifying order (e.g. feature)
+    pace: bool = False               # cars are on the pace/parade laps
     league: bool = False             # a league session (vs official/test)
     session: int = 0
 
@@ -132,8 +137,21 @@ class IracingSource:
         num = ir["SessionNum"] or 0
         sess = sessions[num] if num < len(sessions) else {}
         stype = str(sess.get("SessionType", "")).lower()
-        is_race = stype == "race"
-        kind = "race" if is_race else "qualify" if "qualify" in stype else "other"
+        sname = str(sess.get("SessionName", "")).lower()
+
+        def racey(sd):
+            t = str(sd.get("SessionType", "")).lower()
+            n = str(sd.get("SessionName", "")).lower()
+            return t == "race" or "heat" in t or any(
+                w in n for w in ("heat", "sprint", "feature", "consolation"))
+        is_race = racey(sess)
+        kind = ("race" if is_race else "qualify" if "qualify" in stype
+                else "practice" if "practice" in stype or "warmup" in stype
+                else "other")
+        label = ("sprint" if ("heat" in sname or "sprint" in sname or "heat" in stype)
+                 else "feature" if "feature" in sname else "race")
+        earlier_race = any(racey(x) for x in sessions[:num])
+        more_races = any(racey(x) for x in sessions[num + 1:])
 
         st = ir["SessionState"]
         state = {S.racing: "racing", S.checkered: "checkered",
@@ -186,7 +204,9 @@ class IracingSource:
         return Snapshot(
             t=ir["SessionTime"] or 0.0, is_race=is_race, state=state,
             est_lap=float((ir["DriverInfo"] or {}).get("DriverCarEstLapTime") or 0),
-            session_len=sess_len,
+            session_len=sess_len, race_label=label, more_races=more_races,
+            grid_from_track=earlier_race,
+            pace=st == S.parade_laps,
             track_short=(ir["WeekendInfo"] or {}).get("TrackDisplayShortName", ""),
             league=bool((ir["WeekendInfo"] or {}).get("LeagueID")),
             grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
@@ -356,6 +376,52 @@ def speech_text(text):
                                           else " seconds"), text)
     text = re.sub(r"\bP(\d+)\b", r"P \1", text)
     return text
+
+
+class PracticeCaller:
+    """Light-touch practice: session start, new fastest laps now and then,
+    and the top three every few minutes. Voice mostly, little chat."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.started = False
+        self.best = {}
+        self.names = {}
+        self.top_t = None
+        self.fast_called = -1e9
+        self.recap_t = None
+
+    def update(self, s):
+        calls = []
+        if not s or s.kind != "practice":
+            return calls
+        for c in s.cars:
+            self.names[c.idx] = c.name
+        if not self.started and s.cars:
+            self.started = True
+            self.recap_t = s.t
+            calls.append(Call(f"Practice is underway at {s.track}. Let's see "
+                              "who's got the pace tonight.", 2, "practice"))
+        for c in s.cars:
+            if c.best > 0 and c.best < self.best.get(c.idx, 1e9) - 0.0005:
+                self.best[c.idx] = c.best
+        if not self.best:
+            return calls
+        top = sorted(self.best, key=lambda i: self.best[i])
+        if top[0] != self.top_t and s.t - self.fast_called > 90:
+            self.top_t = top[0]
+            self.fast_called = s.t
+            calls.append(Call(self.names.get(top[0], "") + " goes quickest in "
+                              f"practice, {fmt_lap(self.best[top[0]])}.",
+                              1, "practice"))
+        if s.t - self.recap_t > 300 and len(top) >= 3:
+            self.recap_t = s.t
+            t3 = [last_name(self.names.get(i, "")) for i in top[:3]]
+            calls.append(Call(f"Top three in practice right now: {t3[0]}, "
+                              f"{t3[1]} and {t3[2]}.", 0, "practice"))
+        return calls
 
 
 class QualiCaller:
@@ -588,7 +654,8 @@ class Caller:
                     laps = f"{round(s.time_left / 60)} minutes on the clock"
                 else:
                     laps = "a timed race"
-                calls.append(Call(f"GREEN FLAG at {s.track}! {len(order)} cars, "
+                what = "" if s.race_label == "race" else f" for the {s.race_label}"
+                calls.append(Call(f"GREEN FLAG{what} at {s.track}! {len(order)} cars, "
                                   f"{laps}. {pole} leads them into turn one!",
                                   3, "green"))
             return calls
@@ -618,7 +685,13 @@ class Caller:
 
     def _grid(self, s):
         """Read the starting order while the cars line up."""
-        grid = [i for i in s.grid if i in self.cars]
+        if s.grid_from_track:            # feature: read the grid as the cars line up
+            if not s.pace:
+                return []
+            grid = [c.idx for c in sorted(s.cars, key=lambda c: -c.progress)
+                    if not c.on_pit]
+        else:
+            grid = [i for i in s.grid if i in self.cars]
         if len(grid) < 2:
             return []
         self.grid_called = True
@@ -1089,7 +1162,8 @@ class Caller:
         if s.state in ("checkered", "done") and not self.winner_called and live:
             self.winner_called = True
             w = live[0]
-            calls.append(Call(f"CHECKERED FLAG! {w.name} wins at {s.track}!",
+            what = "" if s.race_label == "race" else f" the {s.race_label}"
+            calls.append(Call(f"CHECKERED FLAG! {w.name} wins{what} at {s.track}!",
                               3, "win"))
         if s.state == "done" and not self.finish_called:
             self.finish_called = True
@@ -1109,10 +1183,14 @@ class Caller:
                         f"{fmt_lap(self.best_lap[0])}.")
                 said += (f" Fastest lap goes to {self.name(self.best_lap[1])}, "
                          f"{speech_text(fmt_lap(self.best_lap[0]))}.")
-            calls.append(Call(msg + " Thanks for watching RaceWerks on "
-                              "BiggWizurdTV!", 3, "podium",
-                              said + " Thanks for watching RaceWerks on "
-                              "Big Wizard TV!"))
+            if s.more_races:
+                bye = " Stay with us, the feature is coming up next!"
+                calls.append(Call(msg + bye, 3, "podium", said + bye))
+            else:
+                calls.append(Call(msg + " Thanks for watching RaceWerks on "
+                                  "BiggWizurdTV!", 3, "podium",
+                                  said + " Thanks for watching RaceWerks on "
+                                  "Big Wizard TV!"))
         return calls
 
 
@@ -1651,6 +1729,7 @@ def main():
               "when they start...")
 
     quali = QualiCaller()
+    practice = PracticeCaller()
     welcomed = None
     last_race_key = None
     try:
@@ -1669,14 +1748,17 @@ def main():
                 calls += quali.wrap_up()     # qualifying ended without cool-down
                 caller.reset()
                 quali.reset()
+                practice.reset()
                 last_race_key = key
             if s.track and s.track != welcomed:      # opener, once per track
                 welcomed = s.track
+                where = f"with RaceWerks at {s.track}" if s.league or a.sim \
+                    else f"at {s.track}"
                 calls.append(Call(
-                    "Welcome race fans to another exciting race from "
-                    f"BiggWizurdTV! We're here with RaceWerks at {s.track}.",
+                    f"Hey everyone, welcome to BiggWizurdTV! I'm {CASTER} and I "
+                    f"will be calling the action tonight. We're here {where}.",
                     3, "welcome"))
-            calls += quali.update(s) + caller.update(s)
+            calls += practice.update(s) + quali.update(s) + caller.update(s)
             for c in calls:
                 print(f"[{time.strftime('%H:%M:%S')} | {stamp(s, caller)}] "
                       f"{c.text}")
