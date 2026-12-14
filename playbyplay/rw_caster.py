@@ -481,6 +481,8 @@ class Caller:
         self.screen_called = {}
         self.battle_pairs = set()
         self.off_t = {}
+        self.off_since = {}
+        self.racing = False
         self.last_words = {}
         self.aftermath = []
         self.benefit_called = {}
@@ -588,6 +590,7 @@ class Caller:
         if s.state in ("racing", "checkered"):
             calls += self._laps(live, s)
             self.now = s.t
+            self.racing = s.state == "racing"     # nothing after the checkered
             calls += self._pits_and_offs(live)
             if s.state == "racing":
                 calls += self._incidents(live, s)
@@ -874,8 +877,13 @@ class Caller:
                                       f"P{pos + 1}.", 1, "pit"))
             elif not c.on_pit:
                 self.pitting.discard(c.idx)
-            if c.off_track and not self.off.get(c.idx) and self.leader_laps >= 1:
-                self.off[c.idx] = True
+            if c.off_track:
+                self.off_since.setdefault(c.idx, self.now)
+            else:
+                self.off_since.pop(c.idx, None)
+            if (c.off_track and not self.off.get(c.idx) and self.leader_laps >= 1
+                    and self.racing and self.now - self.off_since[c.idx] >= 1.5):
+                self.off[c.idx] = True       # off for 1.5s+, not just a wide moment
                 if c.idx in self.slow:          # already called as a spin
                     continue
                 self.off_t[c.idx] = self.now
@@ -1519,8 +1527,11 @@ def race_time(s, caller):
 
 
 def stamp(s, caller):
+    clock = race_clock(s)
+    if s.kind == "race" and (caller.white_called or s.state != "racing"):
+        clock = ""                        # iRacing restarts the clock after the flag
     parts = [f"lap {caller.leader_laps + 1}" if s.kind == "race" else s.kind,
-             race_time(s, caller), race_clock(s)]
+             race_time(s, caller), clock]
     return " | ".join(p for p in parts if p)
 
 
