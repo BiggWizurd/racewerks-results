@@ -1817,6 +1817,10 @@ class CameraDirector:
         if s.in_replay:
             self.expect = None
             return
+        if (s.session, s.kind) != getattr(self, "where", None):
+            self.where = (s.session, s.kind)    # iRacing moves the camera itself
+            self.expect = None                  # when a new session starts
+            self.manual_until = 0.0
         manual = self._manual(s, now)
         if s.kind == "race":
             if s.session not in self.race_sessions and now >= self.manual_until:
@@ -1841,13 +1845,27 @@ class CameraDirector:
         self.recent = (self.recent + [c.idx])[-4:]
 
 
+def mmss(sec):
+    m, sec = divmod(int(sec), 60)
+    h, m = divmod(m, 60)
+    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"
+
+
+def session_clock(s):
+    """Session time gone out of the total, like RaceLab and the button box
+    show it, e.g. '3:10 / 10:00'."""
+    if s.session_len and 0 < s.session_len < 86400 and 0 <= s.t <= s.session_len:
+        return f"{mmss(s.t)} / {mmss(s.session_len)}"
+    return ""
+
+
 def stamp(s, caller):
     clock = race_clock(s)
     if (not s.session_len and s.kind == "race"
             and (caller.white_called or s.state != "racing")):
         clock = ""                        # iRacing restarts its own countdown after the flag
     parts = [f"lap {caller.leader_laps + 1}" if s.kind == "race" else s.kind,
-             race_time(s, caller), clock]
+             race_time(s, caller), session_clock(s), clock]
     return " | ".join(p for p in parts if p)
 
 
