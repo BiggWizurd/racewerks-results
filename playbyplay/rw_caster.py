@@ -75,6 +75,7 @@ class Snapshot:
     league: bool = False             # a league session (vs official/test)
     session: int = 0
     replay_num: int = -1             # session the replay is showing
+    car_kind: str = ""               # e.g. "Super Formula Lights" (series)
     cam_group: int = 0               # camera iRacing is using (TV1, Chase...)
     cam_groups: list = field(default_factory=list)   # (number, name)
     replay_t: float = -1.0           # and where in it, seconds
@@ -244,6 +245,9 @@ class IracingSource:
                         is not None else -1),
             replay_t=(ir["ReplaySessionTime"] if ir["ReplaySessionTime"]
                       is not None else -1.0),
+            car_kind=", ".join(sorted({d.get("CarScreenName", "") for d in drivers
+                                       if d.get("CarScreenName")
+                                       and not d.get("CarIsPaceCar")})),
             cam_group=ir["CamGroupNumber"] or 0,
             cam_groups=[(g.get("GroupNum"), g.get("GroupName", "")) for g in
                         ((ir["CameraInfo"] or {}).get("Groups") or [])],
@@ -1833,6 +1837,9 @@ def log_call(s, c, caller, sim=False):
     folder = os.path.join(HERE, "Highlights", race_folder_name(s))
     os.makedirs(folder, exist_ok=True)      # clips from this race go here too
     path = os.path.join(folder, "Caster log.txt")
+    if not os.path.exists(path) and s.car_kind:
+        with open(path, "a", encoding="utf-8") as f:     # tells series apart
+            f.write(f"Cars: {s.car_kind}\n")
     h, rem = divmod(int(s.t), 3600)
     m, sec = divmod(rem, 60)
     where = stamp(s, caller)

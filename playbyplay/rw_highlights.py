@@ -102,6 +102,17 @@ def race_folders():
     return [(n, p, c) for _, _, n, p, c in out]
 
 
+def folder_cars(path):
+    """The cars that race used (first line of its Caster log), or ''."""
+    try:
+        with open(os.path.join(path, "Caster log.txt"), encoding="utf-8",
+                  errors="ignore") as f:
+            first = f.readline().strip()
+    except OSError:
+        return ""
+    return first[6:] if first.startswith("Cars: ") else ""
+
+
 def summary(folder_name, path):
     """A short look-back built from that race's Caster log."""
     m = re.search(r" at (.+)$", folder_name)
@@ -324,7 +335,10 @@ class HighlightShow:
         if quiet_for < 30:
             return False
         folders = [f for f in race_folders() if f[0] != current_folder]
-        if not folders:
+        same = [f for f in folders if getattr(s, "car_kind", "")
+                and folder_cars(f[1]) == s.car_kind]
+        folders = same or folders          # same series first (Open Wheel
+        if not folders:                    # nights show Open Wheel clips)
             self.done_tonight = True
             return False
         self.done_tonight = True
