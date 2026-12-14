@@ -135,6 +135,14 @@ Windows voice for good, delete voice_settings.ini.
    calls the race from the green flag.
    Close the window when the race is done.
 
+## Highlights
+Each race gets its own folder: **Highlights\<date> <track>** (for example
+"2026-12-19 Circuit Paul Ricard"). The caster makes it at the start and writes
+**Caster log.txt** there, listing every call with the lap, race time and time left
+as the replay shows it. Lines marked CLIP are worth a look. Save your OBS clips into
+the same folder. The pre-race show will play the videos from the newest folder and
+ignore the log.
+
 ## Sharing a sample
 Double-click **6 - Save practice race as audio.bat**. It records a whole practice race's
 commentary, in whichever voice you've set up, to **Practice race commentary.wav** in this

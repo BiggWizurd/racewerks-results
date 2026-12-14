@@ -1553,10 +1553,10 @@ def log_call(s, c, caller, sim=False):
     moments are easy to find in the replay afterwards."""
     if sim:
         return
-    folder = os.path.join(HERE, "Highlights logs")
-    os.makedirs(folder, exist_ok=True)
     track = "".join(ch for ch in (s.track or "race") if ch.isalnum() or ch in " -")
-    path = os.path.join(folder, f"{time.strftime('%Y-%m-%d')} {track}.txt")
+    folder = os.path.join(HERE, "Highlights", f"{time.strftime('%Y-%m-%d')} {track}")
+    os.makedirs(folder, exist_ok=True)      # clips from this race go here too
+    path = os.path.join(folder, "Caster log.txt")
     h, rem = divmod(int(s.t), 3600)
     m, sec = divmod(rem, 60)
     where = stamp(s, caller)
