@@ -71,6 +71,7 @@ class Snapshot:
     more_races: bool = False         # another race session follows this one
     grid_from_track: bool = False    # grid isn't qualifying order (e.g. feature)
     pace: bool = False               # cars are on the pace/parade laps
+    in_replay: bool = False          # someone is scrubbing the replay
     league: bool = False             # a league session (vs official/test)
     session: int = 0
 
@@ -207,6 +208,9 @@ class IracingSource:
             session_len=sess_len, race_label=label, more_races=more_races,
             grid_from_track=earlier_race,
             pace=st == S.parade_laps,
+            in_replay=((ir["ReplayFrameNumEnd"] or 0) > 60
+                       or (ir["ReplaySessionNum"] is not None
+                           and ir["ReplaySessionNum"] != num)),
             track_short=(ir["WeekendInfo"] or {}).get("TrackDisplayShortName", ""),
             league=bool((ir["WeekendInfo"] or {}).get("LeagueID")),
             grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
@@ -569,6 +573,18 @@ class Caller:
         self.drop_called = {}
         self.last_lead_gap = None
         self.fill_turn = 0
+
+    def resync(self, s):
+        """After a replay: take the live order as it is now, so nothing that
+        happened while we weren't watching gets called late."""
+        live = sorted(s.cars, key=lambda c: -c.progress)
+        self.order = [c.idx for c in live]
+        self.pending = None
+        self.track_hist, self.pos_hist, self.slow = {}, {}, {}
+        self.reached = {c.idx: (c.laps, s.t) for c in s.cars}
+        self.inc = {c.idx: c.incidents for c in s.cars if c.incidents >= 0}
+        self.off = {c.idx: c.off_track for c in s.cars}
+        self.last_talk = s.t
 
     def pick(self, kind, options):
         """A random wording that isn't the one used last time for this kind."""
@@ -1730,6 +1746,7 @@ def main():
 
     quali = QualiCaller()
     practice = PracticeCaller()
+    paused = False
     welcomed = None
     last_race_key = None
     try:
@@ -1738,6 +1755,16 @@ def main():
             if s is None:
                 time.sleep(2)
                 continue
+            if s.in_replay:                  # telemetry is showing the past
+                if not paused:
+                    paused = True
+                    print("(Replay is playing - calls paused until it's back to live.)")
+                time.sleep(0.5)
+                continue
+            if paused:
+                paused = False
+                caller.resync(s)
+                print("(Back to live - calls resumed.)")
             if sim_quali and s.kind == "qualify" and quali.done:
                 source, sim_quali = SimSource(laps=a.sim_laps,
                                               speed=a.sim_speed), None
