@@ -59,6 +59,8 @@ class Snapshot:
     track: str = ""
     cars: list = field(default_factory=list)
     official_finish: list = field(default_factory=list)   # car idx in order
+    kind: str = "race"               # 'race', 'qualify' or 'other'
+    session: int = 0
 
 
 def first(name):
@@ -116,7 +118,9 @@ class IracingSource:
         sessions = (ir["SessionInfo"] or {}).get("Sessions") or []
         num = ir["SessionNum"] or 0
         sess = sessions[num] if num < len(sessions) else {}
-        is_race = str(sess.get("SessionType", "")).lower() == "race"
+        stype = str(sess.get("SessionType", "")).lower()
+        is_race = stype == "race"
+        kind = "race" if is_race else "qualify" if "qualify" in stype else "other"
 
         st = ir["SessionState"]
         state = {S.racing: "racing", S.checkered: "checkered",
@@ -155,6 +159,7 @@ class IracingSource:
 
         return Snapshot(
             t=ir["SessionTime"] or 0.0, is_race=is_race, state=state,
+            kind=kind, session=num,
             green=bool(flags & F.green), white=bool(flags & F.white),
             caution=bool(flags & (F.caution | F.caution_waving)),
             total_laps=total, time_left=ir["SessionTimeRemain"] or -1,
@@ -172,8 +177,10 @@ SIM_DRIVERS = ["Alex Driver", "Vinny Racer", "Shane Speed", "Frankie Fast",
 class SimSource:
     """A made-up Caterham race so everything can be tested without iRacing."""
 
-    def __init__(self, laps=12, speed=20.0, seed=None, clock=time.time):
+    def __init__(self, laps=12, speed=20.0, seed=None, clock=time.time,
+                 kind="race"):
         self.clock = clock
+        self.kind = kind
         self.rng = random.Random(seed)
         self.total = laps
         self.speed = speed
@@ -186,11 +193,15 @@ class SimSource:
             self.cars.append({"car": Car(idx=i, name=n, number=str(10 + i),
                                          pct=1 - i * 0.004),
                               "skill": skill, "lap_start": 0.0,
-                              "pit_lap": self.rng.choice([None, None, None, 5, 7]),
+                              "pit_lap": None if kind != "race" else
+                              self.rng.choice([None, None, None, 5, 7]),
                               "pit_left": 0.0, "off_left": 0.0,
                               "finished": False})
-        for c in self.cars:
+        for n, c in enumerate(self.cars):
             c["car"].laps = -1
+            if kind == "qualify":          # spread out round the track
+                c["car"].pct = 1 - self.rng.uniform(0.02, 0.6)
+                c["skill"] += self.rng.uniform(-0.004, 0.004)
         self.state = "waiting"
         self.finish = []
 
@@ -209,8 +220,13 @@ class SimSource:
         for c in self.cars:
             gap = (leader.progress - c["car"].progress) * self.base
             c["car"].behind_leader = max(gap, 0.0)
+        if self.kind == "qualify":
+            return Snapshot(t=self.t, is_race=False, kind="qualify",
+                            state=self.state, green=self.state == "racing",
+                            track="Lime Rock Park", session=1,
+                            cars=[c["car"] for c in self.cars])
         return Snapshot(
-            t=self.t, is_race=True, state=self.state,
+            t=self.t, is_race=True, state=self.state, session=2,
             green=self.state == "racing",
             white=self.state == "racing" and leader.laps == self.total - 1,
             total_laps=self.total, track="Lime Rock Park",
@@ -247,6 +263,11 @@ class SimSource:
                         car.best = lap
                 c["lap_start"] = self.t
                 c["form"] = self.rng.uniform(0.99, 1.01)
+                if self.kind == "qualify":
+                    c["form"] = self.rng.uniform(0.985, 1.012)
+                    if car.laps >= self.total:
+                        c["finished"] = True
+                    continue
                 if car.laps == c["pit_lap"]:
                     car.on_pit = True
                     c["pit_left"] = 25
@@ -256,7 +277,7 @@ class SimSource:
                     c["finished"] = True
                     car.pct = 0.0
                     self.finish.append(car.idx)
-        if self.state == "checkered" and all(c["finished"] for c in self.cars):
+        if self.state != "waiting" and all(c["finished"] for c in self.cars):
             self.state = "done"
 
 
@@ -283,6 +304,93 @@ def speech_text(text):
                                           else " seconds"), text)
     text = re.sub(r"\bP(\d+)\b", r"P \1", text)
     return text
+
+
+class QualiCaller:
+    """Calls qualifying: the first benchmark, new provisional poles, big jumps
+    up the order, and the final top five."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.started = False
+        self.best = {}            # idx -> best lap
+        self.names = {}
+        self.track = ""
+        self.done = False
+        self.time_up = False
+        self.first_lap_t = 1e9
+        self.jump_called = -1e9
+
+    def order(self):
+        return sorted(self.best, key=lambda i: self.best[i])
+
+    def update(self, s):
+        calls = []
+        if not s or s.kind != "qualify":
+            return calls
+        self.track = s.track
+        for c in s.cars:
+            self.names[c.idx] = c.name
+        if not self.started and s.state == "racing":
+            self.started = True
+            calls.append(Call(f"Qualifying is underway at {s.track}! "
+                              "Who grabs pole?", 2, "quali"))
+        if s.state in ("racing", "checkered"):
+            for c in s.cars:
+                if c.best <= 0 or c.best >= self.best.get(c.idx, 1e9) - 0.0005:
+                    continue
+                before = self.order()
+                old_pos = before.index(c.idx) + 1 if c.idx in before else None
+                pole_before = self.best[before[0]] if before else None
+                self.best[c.idx] = c.best
+                pos = self.order().index(c.idx) + 1
+                lap = fmt_lap(c.best)
+                if not before:
+                    self.first_lap_t = s.t
+                    calls.append(Call(f"{c.name} sets the early benchmark, "
+                                      f"{lap}.", 2, "quali"))
+                elif pos == 1 and (before[0] == c.idx
+                                   or c.best < pole_before - 0.0005):
+                    gain = pole_before - c.best
+                    if before[0] == c.idx:
+                        msg = f"{c.name} goes even quicker! {lap}, still on pole."
+                    else:
+                        msg = (f"PROVISIONAL POLE! {c.name} takes the top spot "
+                               f"with {lap}, {gain:.3f}s up on "
+                               f"{self.names.get(before[0], 'the field')}!")
+                    calls.append(Call(msg, 3, "pole"))
+                elif (pos <= 5 and (old_pos is None or old_pos - pos >= 2)
+                      and s.t - self.first_lap_t > 60
+                      and s.t - self.jump_called > 30):
+                    self.jump_called = s.t
+                    calls.append(Call(f"{c.name} jumps up to P{pos} with "
+                                      f"{lap}.", 2, "quali"))
+        if s.state == "checkered" and not self.time_up:
+            self.time_up = True
+            calls.append(Call("Time's up in qualifying! Anyone still on a lap "
+                              "can improve.", 2, "quali"))
+        if s.state == "done":
+            calls += self.wrap_up()
+        return calls
+
+    def wrap_up(self):
+        if self.done or not self.best:
+            return []
+        self.done = True
+        order = self.order()
+        pole = self.names.get(order[0], "")
+        top = ", ".join(f"{i + 1}. {last_name(self.names.get(x, ''))}"
+                        for i, x in enumerate(order[:5]))
+        rest = [last_name(self.names.get(x, "")) for x in order[1:5]]
+        said = (f"{pole} takes pole position with "
+                f"{speech_text(fmt_lap(self.best[order[0]]))}.")
+        if rest:
+            said += " Behind them, " + ", ".join(rest[:-1]) + (
+                f", and {rest[-1]}." if len(rest) > 1 else f"{rest[0]}.")
+        return [Call(f"POLE for {pole}, {fmt_lap(self.best[order[0]])}! "
+                     f"Top 5: {top}", 3, "pole", said)]
 
 
 class Caller:
@@ -847,9 +955,17 @@ def pick_voice():
 def save_practice_audio(laps=12):
     """Runs the practice race instantly and saves every spoken call to one WAV."""
     fake = [0.0]
+    texts = []
+    q = QualiCaller()
+    src = SimSource(laps=3, speed=1.0, clock=lambda: fake[0], kind="qualify")
+    while not q.done and fake[0] < 2000:
+        fake[0] += 0.25
+        for c in q.update(src.snapshot()):
+            print(c.text)
+            texts.append(c.say_text())
+    fake = [0.0]
     src = SimSource(laps=laps, speed=1.0, clock=lambda: fake[0])
     caller = Caller()
-    texts = []
     while not caller.finish_called and fake[0] < laps * 200:
         fake[0] += 0.25
         for c in caller.update(src.snapshot()):
@@ -877,6 +993,8 @@ def main():
     p.add_argument("--sim-speed", type=float, default=20.0,
                    help="how fast the practice race runs (20 = 20x)")
     p.add_argument("--sim-laps", type=int, default=12)
+    p.add_argument("--sim-quali", action="store_true",
+                   help="run a practice qualifying before the practice race")
     p.add_argument("--youtube", nargs="?", const="", default=None,
                    metavar="STREAM_LINK", help="post calls in this stream's chat")
     p.add_argument("--discord", metavar="WEBHOOK_URL",
@@ -907,7 +1025,13 @@ def main():
     if a.save_audio:
         return save_practice_audio(a.sim_laps)
 
-    source = SimSource(laps=a.sim_laps, speed=a.sim_speed) if a.sim else IracingSource()
+    sim_quali = a.sim and a.sim_quali
+    if sim_quali:
+        source = SimSource(laps=3, speed=a.sim_speed, kind="qualify")
+    elif a.sim:
+        source = SimSource(laps=a.sim_laps, speed=a.sim_speed)
+    else:
+        source = IracingSource()
     if a.sim and a.chat_gap == p.get_default("chat_gap"):
         a.chat_gap = 20 / a.sim_speed * 3   # keep the practice race lively
 
@@ -922,8 +1046,10 @@ def main():
     throttle = Throttle(a.chat_gap, a.max_posts)
     print("RaceWerks caster running. Press Ctrl+C to stop.")
     if not a.sim:
-        print("Waiting for iRacing and the race session to go green...")
+        print("Waiting for iRacing. Qualifying and the race are called "
+              "when they start...")
 
+    quali = QualiCaller()
     last_race_key = None
     try:
         while True:
@@ -931,11 +1057,18 @@ def main():
             if s is None:
                 time.sleep(2)
                 continue
-            key = (s.is_race, s.track)
+            if sim_quali and s.kind == "qualify" and quali.done:
+                source, sim_quali = SimSource(laps=a.sim_laps,
+                                              speed=a.sim_speed), None
+                continue
+            key = (s.kind, s.session, s.track)
+            calls = []
             if key != last_race_key:
+                calls += quali.wrap_up()     # qualifying ended without cool-down
                 caller.reset()
+                quali.reset()
                 last_race_key = key
-            calls = caller.update(s)
+            calls += quali.update(s) + caller.update(s)
             for c in calls:
                 print(f"[{time.strftime('%H:%M:%S')}] {c.text}")
                 if voice:

@@ -130,7 +130,9 @@ Windows voice for good, delete voice_settings.ini.
 2. On this PC, join the race session in iRacing (spectating is fine).
 3. Double-click **3 - RACE NIGHT.bat** and paste the stream link (or just press Enter
    for voice only).
-4. It waits quietly through practice and qualifying and starts calling at the green flag.
+4. It stays quiet in practice. In qualifying it calls the first benchmark lap, every new
+   provisional pole, big jumps into the top five, and the final pole and top five. Then it
+   calls the race from the green flag.
    Close the window when the race is done.
 
 ## Sharing a sample
