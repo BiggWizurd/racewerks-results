@@ -1309,6 +1309,15 @@ def list_voices():
 
 # ---------------------------------------------------------------- highlight log
 
+def race_clock(s):
+    """Time left on the race clock, as iRacing's replay shows it."""
+    if s.time_left is None or s.time_left < 0 or s.time_left > 86400:
+        return ""
+    m, sec = divmod(int(s.time_left), 60)
+    h, m = divmod(m, 60)
+    return (f"{h}:{m:02d}:{sec:02d} left" if h else f"{m}:{sec:02d} left")
+
+
 def log_call(s, c, caller, sim=False):
     """Keeps a list of every call with the session clock and lap, so the good
     moments are easy to find in the replay afterwards."""
@@ -1321,12 +1330,13 @@ def log_call(s, c, caller, sim=False):
     h, rem = divmod(int(s.t), 3600)
     m, sec = divmod(rem, 60)
     lap = f"lap {caller.leader_laps + 1}" if s.kind == "race" else s.kind
+    left = race_clock(s)
     stars = {3: "***", 2: "** ", 1: "*  "}.get(c.priority, "   ")
     if c.kind in ("contact", "spin", "drop", "off", "lead", "pass", "win"):
         stars = "CLIP"
     with open(path, "a", encoding="utf-8") as f:
-        f.write(f"{stars:<4} {time.strftime('%H:%M:%S')}  session {h}:{m:02d}:{sec:02d}"
-                f"  {lap:<8}  {c.text}\n")
+        f.write(f"{stars:<4} {time.strftime('%H:%M:%S')}  {lap:<8}  {left:<14}"
+                f"  session {h}:{m:02d}:{sec:02d}  {c.text}\n")
 
 
 # ---------------------------------------------------------------- main
@@ -1414,7 +1424,11 @@ def main():
                 last_race_key = key
             calls += quali.update(s) + caller.update(s)
             for c in calls:
-                print(f"[{time.strftime('%H:%M:%S')}] {c.text}")
+                where = (f"lap {caller.leader_laps + 1}" if s.kind == "race"
+                         else s.kind)
+                clock = race_clock(s)
+                print(f"[{time.strftime('%H:%M:%S')} | {where}"
+                      f"{' | ' + clock if clock else ''}] {c.text}")
                 log_call(s, c, caller, a.sim)
                 if voice:
                     voice.say(c.say_text(), urgent=c.priority >= 3)
