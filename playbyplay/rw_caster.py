@@ -1312,7 +1312,7 @@ ACCENTS = {"en-US": "American", "en-GB": "British", "en-AU": "Australian"}
 
 
 def azure_voice_list(cfg):
-    """Male English announcer candidates, straight from Azure's own list."""
+    """Male English voices that can read in an excited style, from Azure's list."""
     region = cfg["azure_region"].strip().lower().replace(" ", "")
     req = urllib.request.Request(
         f"https://{region}.tts.speech.microsoft.com/cognitiveservices/voices/list",
@@ -1327,9 +1327,9 @@ def azure_voice_list(cfg):
         short = v.get("ShortName", "")
         if "Multilingual" in short or "Dragon" in short or ":" in short:
             continue
-        if (v.get("Locale") == "en-US" and short not in AZURE_VOICES
-                and short != cfg.get("azure_voice")):
-            continue                       # a few Americans are plenty
+        excited = "excited" in (v.get("StyleList") or [])
+        if not excited and short != cfg.get("azure_voice"):
+            continue                       # Ron wants only excitable announcers
         keep.append((v["Locale"], short, "excited" if "excited" in
                      (v.get("StyleList") or []) else ""))
     order = {"en-GB": 0, "en-AU": 1, "en-US": 2}
