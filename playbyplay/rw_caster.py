@@ -1919,6 +1919,8 @@ def log_call(s, c, caller, sim=False):
     stars = {3: "***", 2: "** ", 1: "*  "}.get(c.priority, "   ")
     if c.kind in ("contact", "spin", "drop", "off", "lead", "pass", "win"):
         stars = "CLIP"
+    elif c.kind in ("midfield", "aftermath"):
+        stars = "+"                      # action, so highlight clips use it
     with open(path, "a", encoding="utf-8") as f:
         f.write(f"{stars:<4} {time.strftime('%H:%M:%S')}  {where:<34}"
                 f"  session {h}:{m:02d}:{sec:02d} #{s.session}  {c.text}\n")
