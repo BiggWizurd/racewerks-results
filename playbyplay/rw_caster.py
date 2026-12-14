@@ -64,6 +64,7 @@ class Snapshot:
     cam_car: int = -1                # car the broadcast camera is showing
     est_lap: float = 0.0             # iRacing's estimate of a lap, seconds
     grid: list = field(default_factory=list)   # starting order, car idx
+    session_len: float = 0.0         # full length of this session, seconds
     session: int = 0
 
 
@@ -137,6 +138,10 @@ class IracingSource:
                  S.cool_down: "done"}.get(st, "waiting")
         flags = ir["SessionFlags"] or 0
 
+        try:                         # e.g. "900.0000 sec", or "unlimited"
+            sess_len = float(str(sess.get("SessionTime", "")).split()[0])
+        except (ValueError, IndexError):
+            sess_len = 0.0
         laps_txt = str(sess.get("SessionLaps", ""))
         total = int(laps_txt) if laps_txt.isdigit() else 0
 
@@ -179,7 +184,7 @@ class IracingSource:
         return Snapshot(
             t=ir["SessionTime"] or 0.0, is_race=is_race, state=state,
             est_lap=float((ir["DriverInfo"] or {}).get("DriverCarEstLapTime") or 0),
-            grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
+            session_len=sess_len, grid=grid, kind=kind, session=num, cam_car=ir["CamCarIdx"] if ir["CamCarIdx"]
             is not None else -1,
             green=bool(flags & F.green), white=bool(flags & F.white),
             caution=bool(flags & (F.caution | F.caution_waving)),
@@ -1509,10 +1514,17 @@ def list_voices():
 # ---------------------------------------------------------------- highlight log
 
 def race_clock(s):
-    """Time left on the race clock, as iRacing's replay shows it."""
-    if s.time_left is None or s.time_left < 0 or s.time_left > 86400:
+    """Time remaining as iRacing's replay shows it: the session's full length
+    minus the session clock (which starts before the green flag)."""
+    if s.session_len and 0 < s.session_len < 86400:
+        left = s.session_len - s.t
+    elif s.time_left is not None and 0 <= s.time_left < 86400:
+        left = s.time_left
+    else:
         return ""
-    m, sec = divmod(int(s.time_left), 60)
+    if left < 0:
+        return ""
+    m, sec = divmod(int(left), 60)
     h, m = divmod(m, 60)
     return (f"{h}:{m:02d}:{sec:02d} left" if h else f"{m}:{sec:02d} left")
 
@@ -1528,8 +1540,9 @@ def race_time(s, caller):
 
 def stamp(s, caller):
     clock = race_clock(s)
-    if s.kind == "race" and (caller.white_called or s.state != "racing"):
-        clock = ""                        # iRacing restarts the clock after the flag
+    if (not s.session_len and s.kind == "race"
+            and (caller.white_called or s.state != "racing")):
+        clock = ""                        # iRacing restarts its own countdown after the flag
     parts = [f"lap {caller.leader_laps + 1}" if s.kind == "race" else s.kind,
              race_time(s, caller), clock]
     return " | ".join(p for p in parts if p)
