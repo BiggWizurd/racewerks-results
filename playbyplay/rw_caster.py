@@ -128,6 +128,23 @@ def race_name(full, everyone):
     return first if same <= 1 else full
 
 
+def quali_left(s):
+    """', with only 2 minutes left in qualifying' (empty if unknown)."""
+    if s.session_len and 0 < s.session_len < 86400:
+        left = s.session_len - s.t
+    elif s.time_left is not None and 0 < s.time_left < 86400:
+        left = s.time_left
+    else:
+        return ""
+    if left <= 0:
+        return ""
+    if left < 60:
+        return ", with under a minute left in qualifying"
+    m = round(left / 60)
+    return (f", with only {m} minute{'s' if m != 1 else ''} left in qualifying"
+            if m <= 5 else f", with {m} minutes left in qualifying")
+
+
 def last_name(name):
     if name in nicknames().values():      # "The Vin" stays "The Vin"
         return name
@@ -580,6 +597,7 @@ class QualiCaller:
                         msg = (f"PROVISIONAL POLE! {c.name} takes the top spot "
                                f"with {lap}, {gain:.3f}s up on "
                                f"{self.names.get(before[0], 'the field')}!")
+                    msg = msg[:-1] + quali_left(s) + msg[-1]
                     calls.append(Call(msg, 3, "pole"))
                 elif (pos <= 5 and (old_pos is None or old_pos - pos >= 2)
                       and s.t - self.first_lap_t > 60
