@@ -43,5 +43,5 @@ untick it.
 
 ## Note for the caster
 
-While you rewind, the caster sees the replay, not the live race. Press
-LIVE when you're done so it calls the race again.
+While you rewind or watch a replay, the caster goes quiet. When you
+press LIVE it picks up the live race again.
