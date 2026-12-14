@@ -75,6 +75,7 @@ class Snapshot:
     league: bool = False             # a league session (vs official/test)
     session: int = 0
     replay_num: int = -1             # session the replay is showing
+    entries: dict = field(default_factory=dict)   # every registered driver, idx -> name
     car_kind: str = ""               # e.g. "Super Formula Lights" (series)
     season_id: int = 0               # iRacing league season, tells series apart
     cam_group: int = 0               # camera iRacing is using (TV1, Chase...)
@@ -246,6 +247,10 @@ class IracingSource:
                         is not None else -1),
             replay_t=(ir["ReplaySessionTime"] if ir["ReplaySessionTime"]
                       is not None else -1.0),
+            entries={d.get("CarIdx"): clean_name(d.get("UserName", ""))
+                     for d in drivers if d.get("CarIdx", -1) >= 0
+                     and not d.get("CarIsPaceCar") and not d.get("IsSpectator")
+                     and d.get("UserName")},
             car_kind=", ".join(sorted({d.get("CarScreenName", "") for d in drivers
                                        if d.get("CarScreenName")
                                        and not d.get("CarIsPaceCar")})),
@@ -697,6 +702,8 @@ class Caller:
         if not s or not s.is_race:
             return calls
         self.cars = {c.idx: c for c in s.cars}
+        for i, n in s.entries.items():
+            self.known_names.setdefault(i, n)
         for c in s.cars:
             self.known_names[c.idx] = c.name
         self._estimate_gaps(s)
@@ -760,8 +767,10 @@ class Caller:
                 return []
             grid = [c.idx for c in sorted(s.cars, key=lambda c: -c.progress)
                     if not c.on_pit]
-        else:
-            grid = [i for i in s.grid if i in self.cars]
+        else:      # everyone where they qualified, gridded yet or not
+            grid = [i for i in s.grid if i in self.cars or i in s.entries]
+            grid += sorted((i for i in s.entries if i not in grid),
+                           key=lambda i: s.entries[i])   # didn't qualify
         if len(grid) < 2:
             return []
         self.grid_called = True
