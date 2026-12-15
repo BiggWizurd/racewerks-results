@@ -595,6 +595,10 @@ class QualiCaller:
         self.time_up = False
         self.first_lap_t = 1e9
         self.jump_called = -1e9
+        self.pole_wait = None     # (call, time): held so a quick string of
+                                  # new poles becomes one call
+
+    POLE_HOLD = 8             # seconds to wait for someone else to beat it
 
     def order(self):
         return sorted(self.best, key=lambda i: self.best[i])
@@ -634,13 +638,16 @@ class QualiCaller:
                                f"with {lap}, {gain:.3f}s up on "
                                f"{self.names.get(before[0], 'the field')}!")
                     msg = msg[:-1] + quali_left(s) + msg[-1]
-                    calls.append(Call(msg, 3, "pole"))
+                    self.pole_wait = (Call(msg, 3, "pole"), s.t)
                 elif (pos <= 5 and (old_pos is None or old_pos - pos >= 2)
                       and s.t - self.first_lap_t > 60
                       and s.t - self.jump_called > 30):
                     self.jump_called = s.t
                     calls.append(Call(f"{c.name} jumps up to P{pos} with "
                                       f"{lap}.", 2, "quali"))
+        if self.pole_wait and s.t - self.pole_wait[1] >= self.POLE_HOLD:
+            calls.append(self.pole_wait[0])
+            self.pole_wait = None
         if s.state == "checkered" and not self.time_up:
             self.time_up = True
             calls.append(Call("Time's up in qualifying! Anyone still on a lap "
@@ -650,6 +657,7 @@ class QualiCaller:
         return calls
 
     def wrap_up(self):
+        self.pole_wait = None            # the final pole call covers it
         if self.done or not self.best:
             return []
         self.done = True
