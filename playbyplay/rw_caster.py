@@ -518,15 +518,29 @@ class Call:
         return self.spoken or speech_text(self.text)
 
 
+def say_seconds(m):
+    """'0.4s' -> '0.4 seconds', and now and then 'four tenths' the way a
+    commentator would say it."""
+    num = m.group(1)
+    v = float(num)
+    if 0 < v < 1 and random.random() < 0.5:
+        tenths = round(v * 10)
+        if tenths >= 1:
+            return f"{tenths} tenth" + ("" if tenths == 1 else "s")
+        hundredths = max(1, round(v * 100))
+        return f"{hundredths} hundredth" + ("" if hundredths == 1 else "s")
+    if "." in num and len(num.split(".")[-1]) == 3:
+        num = f"{v:.2f}".rstrip("0").rstrip(".")   # 0.546 -> 0.55
+    return num + (" second" if num == "1" else " seconds")
+
+
 def speech_text(text):
     """Chat shorthand to words an announcer would say."""
     import re
     text = text.replace(TAG, "").replace("BiggWizurdTV", "Big Wizard TV")
     text = text.replace("BiggWizurd", "Big Wizard")
     text = re.sub(r"(\d+):(\d\d)\.(\d)\d*", r"\1 \2 point \3", text)   # 1:30.115
-    text = re.sub(r"(\d+(?:\.\d+)?)s\b",
-                  lambda m: m.group(1) + (" second" if m.group(1) == "1"
-                                          else " seconds"), text)
+    text = re.sub(r"(\d+(?:\.\d+)?)s\b", say_seconds, text)
     text = re.sub(r"\bP(\d+)\b", r"P \1", text)
     # "lead" in racing rhymes with "need"; voices often say the metal
     text = re.sub(r"\b([Ll])ead(s?)\b", r"\1eed\2", text)
