@@ -126,7 +126,8 @@ class Iracing:
             names = ("CamCarIdx", "CamGroupNumber", "ReplayPlaySpeed",
                      "ReplayPlaySlowMotion", "ReplayFrameNumEnd",
                      "ReplaySessionTime", "ReplaySessionNum", "SessionNum",
-                     "SessionTime", "CarIdxLap", "CarIdxPosition",
+                     "SessionTime", "CarIdxLap", "CarIdxLapCompleted",
+                     "CarIdxPosition", "SessionState",
                      "CarIdxLapDistPct", "IsReplayPlaying")
             t = {n: ir[n] for n in names}
         finally:
@@ -224,6 +225,7 @@ class DemoIracing:
             "ReplaySessionNum": 2, "SessionNum": 2,
             "SessionTime": self.live_t,
             "CarIdxLap": [int(p) + 1 for p in prog],
+            "CarIdxLapCompleted": [int(p) for p in prog],
             "CarIdxPosition": pos,
             "CarIdxLapDistPct": [p % 1 for p in prog],
             "IsReplayPlaying": True,
@@ -630,7 +632,9 @@ class ButtonBox(tk.Tk):
             n, x = shown[0]
             if self.drv_box.current() != n:
                 self.drv_box.current(n)
-            lap = laps[cam] if cam < len(laps) else 0
+            lap = laps[cam] if 0 <= cam < len(laps) else 0
+            if (lap or 0) <= 0 and 0 <= cam < len(d.get("CarIdxLapCompleted") or []):
+                lap = (d["CarIdxLapCompleted"][cam] or 0) + 1
             where = f"P{x['pos']}  " if x["pos"] > 0 else ""
             self.lbl_watch.configure(
                 text=f"Watching  {where}#{x['num']} {x['name']}" +
@@ -666,17 +670,34 @@ class ButtonBox(tk.Tk):
             self.lbl_clock.configure(text=clock(t))
             self.lbl_clock_sub.configure(text="elapsed")
 
-        # leader's lap
+        # leader's lap (fall back to laps completed + 1 when iRacing
+        # leaves the lap count empty in a replay)
+        done = d.get("CarIdxLapCompleted") or []
+
+        def lap_of(i):
+            lap = laps[i] if 0 <= i < len(laps) else -1
+            if (lap is None or lap <= 0) and 0 <= i < len(done) and done[i] is not None \
+                    and done[i] >= 0:
+                lap = done[i] + 1
+            return lap if lap is not None else -1
         leader = [x["idx"] for x in drivers if x["pos"] == 1]
-        if leader and leader[0] < len(laps):
-            lead_lap = laps[leader[0]]
-        else:
-            lead_lap = max([laps[x["idx"]] for x in drivers if x["idx"] < len(laps)] or [0])
+        lead_lap = lap_of(leader[0]) if leader else -1
+        if lead_lap <= 0:
+            lead_lap = max([lap_of(x["idx"]) for x in drivers] or [-1])
         total = parse_laps(sess.get("SessionLaps"))
         if lead_lap > 0:
             self.lbl_lap.configure(text=f"Lap {lead_lap}" + (f"/{total}" if total else ""))
+        elif lead_lap == 0:
+            self.lbl_lap.configure(text="Lap 0")
         else:
             self.lbl_lap.configure(text="Lap -")
+        if now - getattr(self, "_lap_logged", 0) > 5:
+            self._lap_logged = now
+            cam_i = d.get("CamCarIdx", -1)
+            log(f"laps: leader {leader[:1]} shown {lead_lap} | cam car {cam_i} "
+                f"lap {laps[cam_i] if 0 <= cam_i < len(laps) else None} "
+                f"done {done[cam_i] if 0 <= cam_i < len(done) else None} | "
+                f"max lap {max(laps) if laps else None} state {d.get('SessionState')}")
 
         # live or replay, and play speed
         behind = (d.get("ReplayFrameNumEnd") or 0) / FPS
