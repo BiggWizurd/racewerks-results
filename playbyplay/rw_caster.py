@@ -1964,6 +1964,24 @@ class CameraDirector:
                     c.best if c.best > 0 else 9999)
         return min(moving, key=score)
 
+    def _back_to_battle(self, s):
+        """The car Most Exciting was on before the last-lap switch, if it is
+        still racing someone close and hasn't finished yet."""
+        prev = getattr(self, "prev_cam", -1)
+        cars = {c.idx: c for c in s.cars if not c.on_pit}
+        car = cars.get(prev)
+        if car is None:
+            return None
+        winner = max(c.laps for c in cars.values())
+        if car.laps >= winner:
+            return None                          # already home
+        lap = s.est_lap or 90.0
+        for o in cars.values():
+            if o is not car and o.laps < winner and \
+                    abs(o.progress - car.progress) * lap < 1.2:
+                return car if car.progress < o.progress else o   # the chaser
+        return None
+
     def _last_lap(self, s, now):
         """Final lap with a close fight for the win: put the camera on the
         car chasing the leader (both are in shot), then hand back to Most
@@ -1971,7 +1989,23 @@ class CameraDirector:
         key = ("final", s.session)
         if getattr(self, "final_until", None) and s.state != "racing":
             if self.final_until > now + 1e8:          # flag just fell
-                self.final_until = now + 15
+                self.final_until = now + 8
+                back = self._back_to_battle(s)
+                if back is not None and now >= self.manual_until:
+                    group = self._group(s)
+                    self.send(back.number, group)
+                    self.car, self.since = back.idx, now
+                    self.expect = (back.idx, group)
+                    self.battle_back = back.idx
+                    print("(Leaders are home: camera back on the battle behind.)")
+            follow = getattr(self, "battle_back", None)
+            if follow is not None:
+                car = next((c for c in s.cars if c.idx == follow), None)
+                winner = max((c.laps for c in s.cars), default=0)
+                if car and car.laps < winner and now < self.final_until + 90:
+                    return                            # let them finish it
+                self.battle_back = None
+                self.final_until = min(self.final_until, now + 5)
             if now >= self.final_until:
                 self.final_until = None
                 if now >= self.manual_until:
@@ -1993,6 +2027,7 @@ class CameraDirector:
         if gap > 1.2:
             return
         self.race_sessions.add(key)
+        self.prev_cam = s.cam_car                # the fight we were watching
         group = self._group(s)
         self.send(live[1].number, group)
         self.car, self.since, self.expect = live[1].idx, now, (live[1].idx, group)
