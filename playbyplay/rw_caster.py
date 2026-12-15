@@ -860,6 +860,7 @@ class Caller:
             calls += self._positions(order, s)
             if self.leader_laps >= 1:
                 calls += self._battles(live, s)
+                calls += self._lead_watch(live, s)
         if s.state in ("racing", "checkered"):
             calls += self._laps(live, s)
             self.now = s.t
@@ -1101,6 +1102,40 @@ class Caller:
                     f"{spread:.1f} seconds from first to {['', '', '', 'third', 'fourth', 'fifth'][n]}.",
                 ]), 1, "battle")]
         return []
+
+    LEAD_EVERY = 60          # seconds between "meanwhile up front" updates
+
+    def _lead_watch(self, live, s):
+        """Keep viewers posted on a close fight for the lead, even while the
+        camera (and Merlin) are busy with the midfield."""
+        if len(live) < 2 or live[0].on_pit or live[1].on_pit:
+            return []
+        a, b = live[0], live[1]
+        gap = b.behind_leader - a.behind_leader
+        last = getattr(self, "lead_watch", None)       # (time, gap, pair)
+        pair = (a.idx, b.idx)
+        if not 0.05 < gap < 1.2:
+            return []
+        if s.t - self.battle_seen.get(0, -1e9) < 45:   # just talked about it
+            self.lead_watch = (s.t, gap, pair)
+            return []
+        if last and s.t - last[0] < self.LEAD_EVERY:
+            return []
+        self.lead_watch = (s.t, gap, pair)
+        if s.cam_car in pair:
+            return []                                  # it's on screen already
+        trend = ""
+        if last and last[2] == pair and abs(last[1] - gap) >= 0.15:
+            trend = (" and closing" if gap < last[1] else
+                     f", though {a.name} has eased out a little")
+        return [Call(random.choice([
+            f"Meanwhile up front, {b.name} is still all over {a.name} for the "
+            f"lead, {gap:.1f}s back{trend}.",
+            f"Don't forget the fight for the lead: {a.name} with {b.name} "
+            f"right there, {gap:.1f}s{trend}.",
+            f"At the front, {a.name} still has {b.name} for company, "
+            f"gap {gap:.1f}s{trend}.",
+        ]), 1, "battle")]
 
     def _battles(self, live, s):
         calls = self._pack(live, s)
@@ -1929,6 +1964,41 @@ class CameraDirector:
                     c.best if c.best > 0 else 9999)
         return min(moving, key=score)
 
+    def _last_lap(self, s, now):
+        """Final lap with a close fight for the win: put the camera on the
+        car chasing the leader (both are in shot), then hand back to Most
+        Exciting a little after the flag."""
+        key = ("final", s.session)
+        if getattr(self, "final_until", None) and s.state != "racing":
+            if self.final_until > now + 1e8:          # flag just fell
+                self.final_until = now + 15
+            if now >= self.final_until:
+                self.final_until = None
+                if now >= self.manual_until:
+                    self.send(FOCUS_EXCITING, self._group(s))
+                    self.expect = None
+            return
+        if key in self.race_sessions or s.state != "racing" or now < self.manual_until:
+            return
+        live = sorted((c for c in s.cars if not c.on_pit),
+                      key=lambda c: -c.progress)
+        if len(live) < 2:
+            return
+        lead_laps = live[0].laps
+        final = s.white or (s.total_laps and lead_laps == s.total_laps - 1)
+        if not final:
+            return
+        lap = s.est_lap or 90.0
+        gap = (live[0].progress - live[1].progress) * lap
+        if gap > 1.2:
+            return
+        self.race_sessions.add(key)
+        group = self._group(s)
+        self.send(live[1].number, group)
+        self.car, self.since, self.expect = live[1].idx, now, (live[1].idx, group)
+        self.final_until = now + 1e9            # until the flag falls
+        print("(Last lap and the lead is close: camera on the fight for the win.)")
+
     def update(self, s):
         now = self.clock()
         if s.in_replay:
@@ -1945,6 +2015,7 @@ class CameraDirector:
                 self.send(FOCUS_EXCITING, self._group(s))
                 self.expect = None
                 print("(Race session: camera back on Most Exciting.)")
+            self._last_lap(s, now)
             return
         if s.kind not in ("practice", "qualify") or manual or now < self.manual_until:
             return
