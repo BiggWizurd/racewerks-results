@@ -245,6 +245,20 @@ No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len
 
 def main():
     sd = Path(sys.argv[1])
+    if json.loads((sd / "season.json").read_text()).get("format") == "heat":
+        sys.path.insert(0, str(Path(__file__).parent))
+        import score_heat as fmt  # qualifying + sprint + feature (SimRacerHub Open Wheel scoring)
+        cfg, rounds, table = fmt.build(sd)
+        out = sd / "out"
+        out.mkdir(exist_ok=True)
+        (out / "standings.json").write_text(json.dumps({"season": cfg["name"], "standings": table}, indent=1, default=str))
+        (out / "index.html").write_text(fmt.page(cfg, rounds, table))
+        for r in rounds:
+            if r["results"]:
+                (out / f"discord-round-{r['round']:02d}.md").write_text(fmt.discord_text(cfg, r, table))
+        for d in table:
+            print(f"{d['rank']:>3} {d['driver']:<24}{d['points']:>5}  (dropped {d['dropped']})")
+        return
     cfg, rounds, table = build(sd)
     out = sd / "out"
     out.mkdir(exist_ok=True)
