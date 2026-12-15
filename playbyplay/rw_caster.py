@@ -128,6 +128,42 @@ def race_name(full, everyone):
     return first if same <= 1 else full
 
 
+RACE_NIGHTS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "race_nights.txt")
+
+
+def race_night(day=None):
+    """(series, season, round) for tonight from race_nights.txt, or None."""
+    day = day or time.strftime("%Y-%m-%d")
+    try:
+        with open(RACE_NIGHTS, encoding="utf-8-sig", errors="ignore") as f:
+            for line in f:
+                if line.lstrip().startswith("#") or "=" not in line:
+                    continue
+                d, _, rest = line.partition("=")
+                parts = [p.strip() for p in rest.split("|")]
+                if d.strip() == day and len(parts) == 3 and all(parts):
+                    return tuple(parts)
+    except OSError:
+        pass
+    return None
+
+
+def opener(s, league):
+    """Ron's welcome: series, track, round and season when we know them."""
+    text = f"Welcome, race fans! This is {CASTER} on BiggWizurdTV"
+    night = race_night() if league else None
+    if night:
+        series, season, rnd = night
+        return (text + f", and I'd like to welcome everyone to another edition "
+                f"of RaceWerks {series}. Tonight we're at {s.track} for round "
+                f"{rnd} of {season}.")
+    if league:
+        return (text + ", and I'd like to welcome everyone to another night of "
+                f"RaceWerks racing. Tonight we're at {s.track}.")
+    return text + f". Today we're at {s.track}."
+
+
 def quali_left(s):
     """', with only 2 minutes left in qualifying' (empty if unknown)."""
     if s.session_len and 0 < s.session_len < 86400:
@@ -2107,12 +2143,7 @@ def main():
                 last_race_key = key
             if s.track and s.track != welcomed:      # opener, once per track
                 welcomed = s.track
-                where = f"with RaceWerks at {s.track}" if s.league or a.sim \
-                    else f"at {s.track}"
-                calls.append(Call(
-                    f"Hey everyone, welcome to BiggWizurdTV! I'm {CASTER} and I "
-                    f"will be calling the action tonight. We're here {where}.",
-                    3, "welcome"))
+                calls.append(Call(opener(s, s.league or a.sim), 3, "welcome"))
             calls += practice.update(s) + quali.update(s) + caller.update(s)
             if calls:
                 last_call_wall = time.time()

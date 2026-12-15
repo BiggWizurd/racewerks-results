@@ -1,0 +1,32 @@
+# Race nights, so Merlin can open with the series, round and season.
+# One line per race night:  date = series | season (as Merlin should say it) | round
+# The date is the night of the race on your PC (Mountain time).
+# Prefilled 2026-12-15 from SimRacerHub. Edit or add lines any time.
+
+# Open Wheel - SFL Season 3 (Wednesdays; Thursdays from January)
+2026-12-16 = Open Wheel | SFL Season 3 | 8
+2026-12-23 = Open Wheel | SFL Season 3 | 9
+2026-12-30 = Open Wheel | SFL Season 3 | 10
+
+# Piston Cup - Fall 26 (Saturdays)
+2026-12-19 = Piston Cup | the Fall 26 season | 13
+2026-12-26 = Piston Cup | the Fall 26 season | 14
+2027-01-02 = Piston Cup | the Fall 26 season | 15
+
+# Piston Cup - The British Invasion 2027 (Saturdays)
+2027-01-30 = Piston Cup | the British Invasion | 1
+2027-02-06 = Piston Cup | the British Invasion | 2
+2027-02-13 = Piston Cup | the British Invasion | 3
+2027-02-20 = Piston Cup | the British Invasion | 4
+2027-02-27 = Piston Cup | the British Invasion | 5
+2027-03-06 = Piston Cup | the British Invasion | 6
+2027-03-13 = Piston Cup | the British Invasion | 7
+2027-03-20 = Piston Cup | the British Invasion | 8
+2027-04-03 = Piston Cup | the British Invasion | 9
+2027-04-10 = Piston Cup | the British Invasion | 10
+2027-04-17 = Piston Cup | the British Invasion | 11
+2027-04-24 = Piston Cup | the British Invasion | 12
+2027-05-08 = Piston Cup | the British Invasion | 13
+2027-05-15 = Piston Cup | the British Invasion | 14
+2027-05-22 = Piston Cup | the British Invasion | 15
+2027-05-29 = Piston Cup | the British Invasion | 16
