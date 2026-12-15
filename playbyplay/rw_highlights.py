@@ -393,6 +393,26 @@ def return_quietly(cl, scene, idle):
 
 # ------------------------------------------------------------ the segment
 
+def _on_console_close(fn):
+    """Windows: run fn when the black window is closed with the X."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        HANDLER = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)
+
+        def handler(event):
+            try:
+                fn()
+            except Exception:
+                pass
+            return 0                       # let Windows carry on closing
+        _on_console_close.keep = HANDLER(handler)
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(_on_console_close.keep, True)
+    except Exception:
+        pass
+
+
 class HighlightShow:
     def __init__(self, say, post, wait_quiet):
         self.say, self.post, self.wait_quiet = say, post, wait_quiet
@@ -400,6 +420,10 @@ class HighlightShow:
         self.enabled = self.cfg.get("enabled") == "yes"
         self.done_tonight = False
         self.running = False
+        self._back = None          # (scene, idle videos) while clips are on air
+        import atexit
+        atexit.register(self.stop)
+        _on_console_close(self.stop)
 
     def maybe_start(self, s, current_folder, quiet_for):
         """Start once a night, in practice (or qualifying if there's no
@@ -439,6 +463,7 @@ class HighlightShow:
             before = cl.get_current_program_scene().current_program_scene_name
             idle = idle_videos(cl, before)
             cl.set_current_program_scene(SCENE)
+            self._back = (before, idle)
             hlog(f"switched from '{before}' to '{SCENE}', now "
                  f"'{cl.get_current_program_scene().current_program_scene_name}'")
             start = time.time()
@@ -456,11 +481,29 @@ class HighlightShow:
             print(f"  (Highlights couldn't run: {e})")
         finally:
             try:
-                if cl and before:
+                if cl and self._back:
+                    self._back = None
                     return_quietly(cl, before, idle)
             except Exception:
                 pass
             self.running = False
+
+    def stop(self):
+        """Merlin was closed mid-segment: put Ron's scene back."""
+        back, self._back = self._back, None
+        if not back:
+            return
+        try:
+            cl = connect(self.cfg)
+            try:
+                cl.trigger_media_input_action(
+                    SOURCE, "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP")
+            except Exception:
+                pass
+            cl.set_current_program_scene(back[0])
+            hlog(f"stopped early, back to '{back[0]}'")
+        except Exception as e:
+            hlog(f"stopped early, couldn't restore scene: {e!r}")
 
     def _play(self, cl, folder, clip, notes, calls):
         A = "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_"
@@ -516,3 +559,36 @@ class HighlightShow:
                 break
             time.sleep(0.25)
         self.wait_quiet(15)
+
+
+def back_to_my_scene():
+    """Put OBS back on the scene Ron was on before the highlights."""
+    scene = None
+    try:
+        with open(LOG, encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                m = re.search(r"switched from '(.+?)' to", line)
+                if m:
+                    scene = m.group(1)
+    except OSError:
+        pass
+    cl = connect()
+    names = [x["sceneName"] for x in cl.get_scene_list().scenes]
+    if scene not in names:
+        scene = next((n for n in names if n != SCENE), None)
+    if not scene:
+        print("Couldn't find your scene in OBS.")
+        return
+    try:
+        cl.trigger_media_input_action(SOURCE,
+                                      "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP")
+    except Exception:
+        pass
+    cl.set_current_program_scene(scene)
+    print(f"OBS is back on '{scene}'.")
+
+
+if __name__ == "__main__":
+    import sys
+    if "--back" in sys.argv:
+        back_to_my_scene()

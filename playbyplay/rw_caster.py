@@ -2160,9 +2160,12 @@ def main():
             if not show.maybe_start(fake, "", 999):
                 print("No race folder with videos found in Highlights.")
                 return
-            while show.running:
-                time.sleep(0.5)
-            wait_quiet()
+            try:
+                while show.running:
+                    time.sleep(0.5)
+                wait_quiet()
+            except KeyboardInterrupt:
+                show.stop()
             return
     except ImportError:
         show = None
@@ -2239,6 +2242,8 @@ def main():
                     return
             time.sleep(0.25)
     except KeyboardInterrupt:
+        if show:
+            show.stop()
         print("Stopped.")
 
 
