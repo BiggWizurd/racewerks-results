@@ -1989,6 +1989,10 @@ def race_folder_name(s):
     """Ron's style: '2026-12-19 Race at Paul Ricard' for league races,
     '2026-12-13 Test at Lime Rock' for anything else."""
     name = s.track_short or s.track or "Unknown track"
+    if s.track and s.track_short and (                # iRacing sometimes gives
+            s.track_short.split()[0].lower()          # the layout ("Grand Prix")
+            not in s.track.lower()):                  # as the short name
+        name = s.track
     for junk in ("Circuit ", "Raceway", "International", "Motorsports Park",
                  " Park"):
         if name.replace(junk, "").strip():
