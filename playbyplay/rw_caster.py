@@ -1058,8 +1058,40 @@ class Caller:
                 break
         return calls
 
+    PACK = {5: 3.0, 4: 2.5, 3: 1.6}   # top N covered by this many seconds
+
+    def _pack(self, live, s):
+        """Top 4 or 5 all nose to tail: one call instead of a battle call
+        for every position."""
+        if s.t - getattr(self, "pack_called", -1e9) < 180:
+            return []
+        for n in (5, 4):
+            top = live[:n]
+            if len(top) < n or any(c.on_pit for c in top):
+                continue
+            spread = top[-1].behind_leader - top[0].behind_leader
+            gaps = [b.behind_leader - a.behind_leader for a, b in zip(top, top[1:])]
+            if 0.3 < spread <= self.PACK[n] and max(gaps) < 1.2:
+                self.pack_called = s.t
+                for pos in range(n - 1):              # no per-spot battles now
+                    self.battle_seen[pos] = s.t
+                lead = top[0].name
+                return [Call(random.choice([
+                    f"{lead} out front, and the top {n} are covered by just "
+                    f"{spread:.1f} seconds!",
+                    f"What a train at the front! {lead} leads, with the top {n} "
+                    f"separated by only {spread:.1f} seconds.",
+                    f"Still nose to tail up front: {lead} leads a pack of {n} "
+                    f"all within {spread:.1f} seconds." if self.leader_laps > 3
+                    else f"The top {n} are bunched up behind {lead}, just "
+                    f"{spread:.1f} seconds from first to {['', '', '', 'third', 'fourth', 'fifth'][n]}.",
+                ]), 1, "battle")]
+        return []
+
     def _battles(self, live, s):
-        calls = []
+        calls = self._pack(live, s)
+        if calls:
+            return calls
         for pos in range(min(3, len(live) - 1)):
             a, b = live[pos], live[pos + 1]
             if a.on_pit or b.on_pit:
