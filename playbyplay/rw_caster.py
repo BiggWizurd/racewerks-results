@@ -1901,10 +1901,11 @@ class CameraDirector:
 
     @staticmethod
     def _done(s, c):
-        """Qualifying: out lap plus the counted laps are run, so whatever he
+        """Qualifying: his counted laps are done (iRacing counts from the first
+        timed lap, so "lap 3 of 2" means 2 completed), so whatever he
         does now doesn't count."""
         return (s.kind == "qualify" and s.total_laps > 0
-                and c.laps >= s.total_laps + 1)
+                and c.laps >= s.total_laps)
 
     def _pick(self, s, now):
         on = [c for c in s.cars if not c.on_pit and not c.off_track
