@@ -230,8 +230,9 @@ td{{padding:6px 8px;border-bottom:1px solid #E1E6EF;text-align:center;white-spac
 td.dr{{text-align:left;font-weight:600}} td.pt{{font-weight:700;font-size:16px}} td.rk{{color:#C8102E;font-weight:700}}
 tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18px}}
 .note{{color:#4B5875;font-size:13px;margin-top:8px}}
+.home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:#012169}}
 </style></head><body>
-<header><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1></header>
+<header><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1></header>
 <main>
 <h2>Championship standings</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Starts</th>{head}</tr>
