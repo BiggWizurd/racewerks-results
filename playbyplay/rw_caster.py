@@ -151,7 +151,7 @@ def race_night(day=None):
 
 def opener(s, league):
     """Ron's welcome: series, track, round and season when we know them."""
-    text = f"Welcome, race fans! This is {CASTER} on BiggWizurdTV"
+    text = f"Welcome race fans! This is {CASTER} on BiggWizurdTV"
     night = race_night() if league else None
     if night:
         series, season, rnd = night
