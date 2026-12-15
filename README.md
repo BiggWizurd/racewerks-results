@@ -12,6 +12,13 @@ Discord webhook URLs live only in repository secrets (Settings > Secrets and var
 e.g. `DISCORD_WEBHOOK_PISTON_CUP`, named in each season.json. To post an announcement, run the
 workflow by hand (Actions > Publish results > Run workflow) with a file from `announcements/`.
 
+## Heat-format seasons (Open Wheel / SFL)
+Seasons with `"format": "heat"` in season.json are scored by `tools/score_heat.py`: qualifying, sprint and feature
+each have their own points table and bonuses, set up to match SimRacerHub's Open Wheel schemes.
+Round files hold the three sessions in a compact form (see the top of score_heat.py); driver names are in
+`drivers.json`. A season with no `discord_webhook_secret` is published to the site without a Discord post.
+Each season page takes its colors from `"theme"` in season.json.
+
 ## Live play-by-play
 
 `playbyplay/` calls a live iRacing race in YouTube chat and out loud. See `playbyplay/SETUP.md`.

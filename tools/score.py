@@ -72,8 +72,10 @@ def load_csv(path):
 
 
 # ---------------------------------------------------------------- scoring one race
-def score_race(rows, cfg):
-    table, bonus = cfg["points"], cfg["bonus"]
+def score_race(rows, cfg, mult=1):
+    """mult = multiplier for finishing-position points (e.g. 2 for a double-points finale); bonuses stay at face value."""
+    table = [p * mult for p in cfg["points"]]
+    bonus = cfg["bonus"]
     rows = sorted(rows, key=lambda r: r["pos"])
     lead_laps = max((r["laps"] for r in rows), default=0)
     ran = [r for r in rows if r["laps"] > 0]           # 0 laps = no points at all
@@ -113,7 +115,7 @@ def build(season_dir):
         else:
             rounds.append({**rd, "results": None})
             continue
-        rows = score_race(rows, cfg)
+        rows = score_race(rows, cfg, rd.get("multiplier", 1))
         for p in pens:
             if p["round"] == n:
                 for r in rows:
@@ -137,8 +139,12 @@ def build(season_dir):
     keep = len(cfg["rounds"]) - cfg["drops"]
     for d in drivers.values():
         scores = [d["per_round"].get(rd["round"], 0) for rd in done]
-        # drops only start to bite once more rounds are run than are kept
-        best = sorted(scores, reverse=True)[:keep]
+        # drops only start once more rounds are run than are kept; rounds marked no_drop can't be dropped
+        n_drop = max(0, len(done) - keep)
+        droppable = sorted(d["per_round"].get(rd["round"], 0) for rd in done if not rd.get("no_drop"))
+        best = scores[:]
+        for v in droppable[:n_drop]:
+            best.remove(v)
         d["gross"] = sum(scores)
         d["points"] = sum(best)
         d["dropped"] = d["gross"] - d["points"]
@@ -162,7 +168,8 @@ def fmt_lap(s):
 
 
 def discord_text(cfg, rd, table):
-    lines = [f"**{cfg['series']} · {cfg['name']} · Round {rd['round']}: {rd['track']} {rd['layout']}**", "```"]
+    dbl = " · DOUBLE POINTS" if rd.get("multiplier", 1) == 2 else ""
+    lines = [f"**{cfg['series']} · {cfg['name']} · Round {rd['round']}: {rd['track']} {rd['layout']}{dbl}**", "```"]
     lines.append(f"{'Pos':>3}  {'Driver':<22}{'Pts':>4}  Bonus")
     for r in rd["results"]:
         if r["laps"] == 0:
@@ -181,7 +188,7 @@ def discord_text(cfg, rd, table):
 def page(cfg, rounds, table):
     e = html.escape
     done = [r for r in rounds if r["results"]]
-    head = "".join(f'<th title="{e(r["track"])} {e(r["layout"])}">R{r["round"]}</th>' for r in rounds)
+    head = "".join(f'<th title="{e(r["track"])} {e(r["layout"])}">R{r["round"]}{" ×2" if r.get("multiplier", 1) == 2 else ""}</th>' for r in rounds)
     body = []
     for d in table:
         cells = []
@@ -200,9 +207,11 @@ def page(cfg, rounds, table):
             f'{e(" · penalty " + str(x["penalty"]) + " " + "; ".join(x["penalty_notes"])) if x["penalty"] else ""}</td>'
             f'<td class="pt">{x["total"]}</td></tr>' for x in r["results"])
         races.append(f'<section><h3><span class="rd">R{r["round"]}</span> {e(r["track"])} '
-                     f'<small>{e(r["layout"])} · {r["date"]}</small></h3><div class="scroll"><table>'
+                     f'<small>{e(r["layout"])} · {r["date"]}{" · double points" if r.get("multiplier", 1) == 2 else ""}</small></h3><div class="scroll"><table>'
                      f'<tr><th>Pos</th><th>Driver</th><th>Start</th><th>Laps</th><th>Inc</th><th>Best lap</th>'
                      f'<th>Pts</th><th>Bonus</th><th>Total</th></tr>{rows}</table></div></section>')
+    extra = "".join(f" <b>Round {r['round']} ({e(r['track'])} {e(r['layout'])}) pays {'double' if r.get('multiplier') == 2 else str(r.get('multiplier')) + 'x'} finishing points (bonuses stay +1){', and can’t be dropped' if r.get('no_drop') else ''}.</b>"
+                    for r in rounds if r.get("multiplier", 1) != 1)
     pts = " · ".join(f"{i+1}st {p}" if i == 0 else f"{p}" for i, p in enumerate(cfg["points"]))
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -228,7 +237,7 @@ tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18p
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Starts</th>{head}</tr>
 {''.join(body) or '<tr><td colspan="30">No races yet. First race: ' + e(rounds[0]['date']) + '</td></tr>'}</table></div>
 <p class="note">Points: {pts}. Bonus +1 each for pole, fastest race lap, and a clean (0x) finish on the lead lap.
-No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops).</p>
+No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops).{extra}</p>
 <h2>Race results</h2>
 {''.join(races)}
 </main></body></html>"""
@@ -236,6 +245,20 @@ No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len
 
 def main():
     sd = Path(sys.argv[1])
+    if json.loads((sd / "season.json").read_text()).get("format") == "heat":
+        sys.path.insert(0, str(Path(__file__).parent))
+        import score_heat as fmt  # qualifying + sprint + feature (SimRacerHub Open Wheel scoring)
+        cfg, rounds, table = fmt.build(sd)
+        out = sd / "out"
+        out.mkdir(exist_ok=True)
+        (out / "standings.json").write_text(json.dumps({"season": cfg["name"], "standings": table}, indent=1, default=str))
+        (out / "index.html").write_text(fmt.page(cfg, rounds, table))
+        for r in rounds:
+            if r["results"]:
+                (out / f"discord-round-{r['round']:02d}.md").write_text(fmt.discord_text(cfg, r, table))
+        for d in table:
+            print(f"{d['rank']:>3} {d['driver']:<24}{d['points']:>5}  (dropped {d['dropped']})")
+        return
     cfg, rounds, table = build(sd)
     out = sd / "out"
     out.mkdir(exist_ok=True)

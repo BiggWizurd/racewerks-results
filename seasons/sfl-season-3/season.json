@@ -1,0 +1,37 @@
+{
+  "name": "SFL Season 3",
+  "series": "Open Wheel",
+  "car": "Super Formula Lights",
+  "format": "heat",
+  "page_url": "https://results.biggwizurd.com/sfl-season-3/",
+  "iracing_league_id": 10330,
+  "iracing_season_id": 138520,
+  "drops": 3,
+  "clean_finish_pct": 99,
+  "sessions": {
+    "qualify": {"label": "Qualifying", "points": [5, 4, 3, 2, 1], "bonus": {}},
+    "sprint":  {"label": "Sprint", "points": [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+                "bonus": {"most_gained": 1, "clean_finish": 1}},
+    "feature": {"label": "Feature", "points": [25, 21, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+                "bonus": {"most_gained": 1, "fastest_lap": 1, "clean_finish": 2}}
+  },
+  "theme": {"ink": "#2B0F4C", "accent": "#F2B705", "accent_text": "#8A6100", "bg": "#F6F3FB", "line": "#E3DCEF"},
+  "rounds": [
+    {"round": 1, "date": "2026-10-28", "track": "Fuji", "layout": "Grand Prix"},
+    {"round": 2, "date": "2026-11-04", "track": "Motegi", "layout": "Grand Prix"},
+    {"round": 3, "date": "2026-11-11", "track": "Mount Panorama", "layout": "Full Circuit"},
+    {"round": 4, "date": "2026-11-18", "track": "VIR", "layout": "Full Course"},
+    {"round": 5, "date": "2026-11-25", "track": "Red Bull Ring", "layout": "Grand Prix"},
+    {"round": 6, "date": "2026-12-02", "track": "Misano", "layout": "Grand Prix"},
+    {"round": 7, "date": "2026-12-09", "track": "Mexico City", "layout": "Grand Prix"},
+    {"round": 8, "date": "2026-12-16", "track": "Long Beach", "layout": "Street Circuit"},
+    {"round": 9, "date": "2026-12-23", "track": "Miami", "layout": "Grand Prix"},
+    {"round": 10, "date": "2026-12-30", "track": "Nürburgring", "layout": "Grand Prix"},
+    {"round": 11, "date": "2027-01-07", "track": "Mugello", "layout": "Grand Prix"},
+    {"round": 12, "date": "2027-01-14", "track": "Road Atlanta", "layout": "Full Course"},
+    {"round": 13, "date": "2027-01-21", "track": "Okayama", "layout": "Full Course"},
+    {"round": 14, "date": "2027-01-28", "track": "St. Petersburg", "layout": "Grand Prix"},
+    {"round": 15, "date": "2027-02-04", "track": "Silverstone", "layout": "Grand Prix"},
+    {"round": 16, "date": "2027-02-11", "track": "Barcelona", "layout": "Grand Prix", "finale": true}
+  ]
+}

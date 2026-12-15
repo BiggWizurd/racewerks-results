@@ -4,6 +4,8 @@ Usage: post_discord.py <ENV_VAR_NAME or webhook-file> <message-file>
 The webhook URL is a secret: keep it in a GitHub Actions secret (or a local file that is never committed)."""
 import json, os, sys, urllib.request
 
+# Name and picture come from the webhook settings in Discord (currently "WizurdBot").
+
 
 def post(url, text):
     chunks, cur = [], ""

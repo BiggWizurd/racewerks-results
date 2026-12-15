@@ -29,6 +29,6 @@
     {"round": 13, "date": "2027-05-08", "track": "Lime Rock", "layout": "Classic"},
     {"round": 14, "date": "2027-05-15", "track": "Willow Springs", "layout": "Big Willow"},
     {"round": 15, "date": "2027-05-22", "track": "Barber", "layout": "Full Course"},
-    {"round": 16, "date": "2027-05-29", "track": "VIR", "layout": "Grand Course", "finale": true}
+    {"round": 16, "date": "2027-05-29", "track": "VIR", "layout": "Grand Course", "finale": true, "multiplier": 2, "no_drop": true}
   ]
 }
