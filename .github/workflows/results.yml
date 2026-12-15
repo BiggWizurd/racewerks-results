@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DISCORD_WEBHOOK_PISTON_CUP: ${{ secrets.DISCORD_WEBHOOK_PISTON_CUP }}
+      DISCORD_WEBHOOK_OW: ${{ secrets.DISCORD_WEBHOOK_OW }}
     steps:
       - uses: actions/checkout@v4
         with:
