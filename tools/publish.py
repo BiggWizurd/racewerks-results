@@ -19,6 +19,9 @@ for f in sys.argv[1:]:
         continue
     sd = root / "seasons" / m[1]
     cfg = json.loads((sd / "season.json").read_text())
+    if not cfg.get("discord_webhook_secret"):
+        print(f"{m[1]}: no Discord webhook set, not posting")
+        continue
     msg = (sd / f"out/discord-round-{int(m[2]):02d}.md").read_text()
     msg += f"\nFull standings: {cfg.get('page_url', '')}\n"
     post(webhook(cfg["discord_webhook_secret"]), msg)

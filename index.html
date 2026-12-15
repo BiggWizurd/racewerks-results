@@ -1,10 +1,26 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RaceWerks results</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<style>body{margin:0;background:#F4F6FA;color:#012169;font-family:Inter,sans-serif}
-header{background:#012169;color:#fff;padding:28px 20px;border-bottom:6px solid #C8102E}
-h1{font:800 46px 'Barlow Condensed';text-transform:uppercase;margin:0}main{max-width:900px;margin:auto;padding:24px 20px}
-a.card{display:block;background:#fff;border:1px solid #D5DBE7;border-left:8px solid #C8102E;border-radius:8px;padding:18px 20px;color:#012169;text-decoration:none;margin-bottom:14px}
-a.card b{font:800 28px 'Barlow Condensed';text-transform:uppercase;display:block}a.card span{color:#4B5875}</style></head>
-<body><header><div style="font:700 16px 'Barlow Condensed';letter-spacing:.18em;color:#ff8a9b">RACEWERKS SIMULATOR RACING LEAGUE</div><h1>Results &amp; standings</h1></header>
-<main><a class="card" href="british-invasion-2027/"><b>Piston Cup · The British Invasion 2027</b><span>Caterham 420R · 16 rounds · Saturdays, Jan 30 – May 29, 2027</span></a></main></body></html>
+<link rel="icon" href="assets/rw-avatar.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Exo+2:ital,wght@1,900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#EDEFF2;color:#1B1F24;font-family:Inter,sans-serif}
+header{position:relative;overflow:hidden;color:#fff;border-bottom:6px solid #FF6A13;
+ background-color:#15181c;background-image:linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%),linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%),linear-gradient(180deg,#23282f,#111316);
+ background-size:12px 12px,12px 12px,100% 100%;background-position:0 0,6px 6px,0 0}
+header .in{position:relative;max-width:900px;margin:auto;padding:22px 20px 26px;display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+header img{height:150px;width:auto}
+.slash{position:absolute;top:-20px;bottom:-20px;width:34px;background:#FF6A13;transform:skewX(-24deg)}
+h1{font:italic 900 46px 'Exo 2',sans-serif;text-transform:uppercase;margin:0;line-height:1;text-shadow:0 3px 0 #000}
+.kick{font:700 16px 'Barlow Condensed';letter-spacing:.18em;color:#FF6A13;margin-bottom:6px}
+main{max-width:900px;margin:auto;padding:24px 20px}
+h2{font:700 22px 'Barlow Condensed';letter-spacing:.12em;text-transform:uppercase;color:#4A525C;margin:6px 0 12px}
+a.card{display:block;background:#fff;border:1px solid #CDD2D9;border-left:10px solid var(--c);border-radius:8px;padding:18px 20px;color:#1B1F24;text-decoration:none;margin-bottom:14px}
+a.card:hover{box-shadow:0 4px 14px rgba(0,0,0,.12)}
+a.card b{font:800 28px 'Barlow Condensed';text-transform:uppercase;display:block;color:var(--t)}a.card span{color:#4A525C}
+</style></head>
+<body><header><div class="slash" style="right:40px;opacity:.9"></div><div class="slash" style="right:96px;opacity:.6"></div><div class="slash" style="right:152px;opacity:.35"></div>
+<div class="in"><img src="assets/rw-wing-logo.png" alt="RaceWerks Sim Racing League"><div><div class="kick">RACEWERKS SIM RACING LEAGUE</div><h1>Results &amp;<br>standings</h1></div></div></header>
+<main><h2>Seasons</h2>
+<a class="card" style="--c:#2B0F4C;--t:#2B0F4C" href="sfl-season-3/"><b>Open Wheel · SFL Season 3</b><span>Super Formula Lights · 16 rounds · sprint + feature · Oct 28, 2026 – Feb 11, 2027</span></a>
+<a class="card" style="--c:#C8102E;--t:#012169" href="british-invasion-2027/"><b>Piston Cup · The British Invasion 2027</b><span>Caterham 420R · 16 rounds · Saturdays, Jan 30 – May 29, 2027</span></a>
+</main></body></html>
