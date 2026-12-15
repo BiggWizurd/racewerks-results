@@ -78,6 +78,7 @@ class Snapshot:
     entries: dict = field(default_factory=dict)   # every registered driver, idx -> name
     car_kind: str = ""               # e.g. "Super Formula Lights" (series)
     season_id: int = 0               # iRacing league season, tells series apart
+    event_id: int = 0                # iRacing subsession: one per race event
     cam_group: int = 0               # camera iRacing is using (TV1, Chase...)
     cam_groups: list = field(default_factory=list)   # (number, name)
     replay_t: float = -1.0           # and where in it, seconds
@@ -345,6 +346,7 @@ class IracingSource:
                                        if d.get("CarScreenName")
                                        and not d.get("CarIsPaceCar")})),
             season_id=int((ir["WeekendInfo"] or {}).get("SeasonID") or 0),
+            event_id=int((ir["WeekendInfo"] or {}).get("SubSessionID") or 0),
             cam_group=ir["CamGroupNumber"] or 0,
             cam_groups=[(g.get("GroupNum"), g.get("GroupName", "")) for g in
                         ((ir["CameraInfo"] or {}).get("Groups") or [])],
@@ -2107,7 +2109,41 @@ def race_folder_name(s):
     name = " ".join(name.split())
     name = "".join(ch for ch in name if ch.isalnum() or ch in " -.'")
     kind = "Race" if s.league else "Test"
-    return f"{time.strftime('%Y-%m-%d')} {kind} at {name}"
+    base = f"{time.strftime('%Y-%m-%d')} {kind} at {name}"
+    return _event_folder(base, s.event_id)
+
+
+_event_folders = {}
+
+
+def _event_folder(base, event_id):
+    """A second race at the same track on the same day gets its own folder
+    ('... Lime Rock 2'). Each folder's log notes the iRacing event it is."""
+    if not event_id:
+        return base
+    key = (base, event_id)
+    if key in _event_folders:
+        return _event_folders[key]
+    root = os.path.join(HERE, "Highlights")
+    n = 1
+    while True:
+        name = base if n == 1 else f"{base} {n}"
+        folder = os.path.join(root, name)
+        if not os.path.exists(folder):
+            break
+        try:
+            with open(os.path.join(folder, "Caster log.txt"), encoding="utf-8",
+                      errors="ignore") as f:
+                first = f.readline()
+        except OSError:
+            first = ""
+        if f"Event: {event_id}" in first:
+            break
+        if not first.startswith("Cars: ") and not os.listdir(folder):
+            break                                  # empty folder, use it
+        n += 1
+    _event_folders[key] = name
+    return name
 
 
 def note_replay(s, sim=False):
@@ -2140,7 +2176,7 @@ def log_call(s, c, caller, sim=False):
     if not os.path.exists(path) and s.car_kind:
         with open(path, "a", encoding="utf-8") as f:     # tells series apart
             f.write(f"Cars: {s.car_kind} | Season: {s.season_id} | "
-                    f"Day: {time.strftime('%A')}\n")
+                    f"Day: {time.strftime('%A')} | Event: {s.event_id}\n")
     h, rem = divmod(int(s.t), 3600)
     m, sec = divmod(rem, 60)
     where = stamp(s, caller)
