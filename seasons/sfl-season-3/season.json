@@ -17,8 +17,7 @@
   },
   "theme": {"ink": "#2B0F4C", "accent": "#F2B705", "accent_text": "#8A6100", "bg": "#F6F3FB", "line": "#E3DCEF"},
   "rounds": [
-    {"round": 1, "date": "2026-10-28", "track": "Fuji", "layout": "Grand Prix",
-     "scheme_override": {"qualify": null, "sprint": "feature"}},
+    {"round": 1, "date": "2026-10-28", "track": "Fuji", "layout": "Grand Prix"},
     {"round": 2, "date": "2026-11-04", "track": "Motegi", "layout": "Grand Prix"},
     {"round": 3, "date": "2026-11-11", "track": "Mount Panorama", "layout": "Full Circuit"},
     {"round": 4, "date": "2026-11-18", "track": "VIR", "layout": "Full Course"},
