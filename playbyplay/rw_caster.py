@@ -1853,8 +1853,16 @@ class CameraDirector:
             print("(Camera picked by hand - Merlin leaves it alone for 2 minutes.)")
         return moved
 
+    @staticmethod
+    def _done(s, c):
+        """Qualifying: out lap plus the counted laps are run, so whatever he
+        does now doesn't count."""
+        return (s.kind == "qualify" and s.total_laps > 0
+                and c.laps >= s.total_laps + 1)
+
     def _pick(self, s, now):
-        on = [c for c in s.cars if not c.on_pit and not c.off_track]
+        on = [c for c in s.cars if not c.on_pit and not c.off_track
+              and not self._done(s, c)]
         moving = []
         for c in on:
             was = self.last_pct.get(c.idx)
@@ -1894,7 +1902,7 @@ class CameraDirector:
         if s.kind not in ("practice", "qualify") or manual or now < self.manual_until:
             return
         showing = next((c for c in s.cars if c.idx == self.car), None)
-        gone = showing is None or showing.on_pit
+        gone = showing is None or showing.on_pit or self._done(s, showing)
         if not gone and now - self.since < self.DWELL:
             return
         c = self._pick(s, now)
