@@ -3,6 +3,7 @@
   "series": "Open Wheel",
   "car": "Super Formula Lights",
   "format": "heat",
+  "discord_webhook_secret": "DISCORD_WEBHOOK_OW",
   "page_url": "https://results.biggwizurd.com/sfl-season-3/",
   "iracing_league_id": 10330,
   "iracing_season_id": 138520,
