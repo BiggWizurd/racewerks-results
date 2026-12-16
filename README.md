@@ -18,3 +18,7 @@ each have their own points table and bonuses, set up to match SimRacerHub's Open
 Round files hold the three sessions in a compact form (see the top of score_heat.py); driver names are in
 `drivers.json`. A season with no `discord_webhook_secret` is published to the site without a Discord post.
 Each season page takes its colors from `"theme"` in season.json.
+
+Replay links: give a round `"youtube": "<video id>"` in season.json (the id from its scheduled YouTube stream, or a full URL).
+Once that round has results, its heading shows a "Watch the replay" button and the Discord results post adds the link.
+Rounds without one show no button.

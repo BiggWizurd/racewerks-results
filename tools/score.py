@@ -13,6 +13,9 @@ Writes  <season>/out/standings.json, <season>/out/index.html, <season>/out/disco
 import csv, html, json, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from score_heat import REPLAY_CSS, replay_button, replay_url  # shared YouTube replay link helpers
+
 
 # ---------------------------------------------------------------- loading results
 def lap_secs(v):
@@ -182,6 +185,8 @@ def discord_text(cfg, rd, table):
     for d in table[:15]:
         lines.append(f"{d['rank']:>3}  {d['driver'][:21]:<22}{d['points']:>4}  {'-' + str(d['gap']) if d['gap'] else ''}")
     lines.append("```")
+    if replay_url(rd):
+        lines.append(f"▶ Watch the replay: <{replay_url(rd)}>")
     return "\n".join(lines)
 
 
@@ -207,7 +212,7 @@ def page(cfg, rounds, table):
             f'{e(" · penalty " + str(x["penalty"]) + " " + "; ".join(x["penalty_notes"])) if x["penalty"] else ""}</td>'
             f'<td class="pt">{x["total"]}</td></tr>' for x in r["results"])
         races.append(f'<section><h3><span class="rd">R{r["round"]}</span> {e(r["track"])} '
-                     f'<small>{e(r["layout"])} · {r["date"]}{" · double points" if r.get("multiplier", 1) == 2 else ""}</small></h3><div class="scroll"><table>'
+                     f'<small>{e(r["layout"])} · {r["date"]}{" · double points" if r.get("multiplier", 1) == 2 else ""}</small>{replay_button(r)}</h3><div class="scroll"><table>'
                      f'<tr><th>Pos</th><th>Driver</th><th>Start</th><th>Laps</th><th>Inc</th><th>Best lap</th>'
                      f'<th>Pts</th><th>Bonus</th><th>Total</th></tr>{rows}</table></div></section>')
     extra = "".join(f" <b>Round {r['round']} ({e(r['track'])} {e(r['layout'])}) pays {'double' if r.get('multiplier') == 2 else str(r.get('multiplier')) + 'x'} finishing points (bonuses stay +1){', and can’t be dropped' if r.get('no_drop') else ''}.</b>"
@@ -233,6 +238,7 @@ td.dr{{text-align:left;font-weight:600}} td.pt{{font-weight:700;font-size:16px}}
 tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18px}}
 .note{{color:#4B5875;font-size:13px;margin-top:8px}}
 .home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:#012169}}
+{REPLAY_CSS}
 </style></head><body>
 <header><div><div><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1></div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
 <main>
