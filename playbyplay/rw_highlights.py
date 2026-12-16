@@ -163,11 +163,16 @@ def same_series(folders, s):
              lambda i: cars and i.get("Cars") == cars,
              lambda i: i.get("Day") == day]
     infos = [(f, folder_info(f[1])) for f in folders]
+    if getattr(s, "league", False):
+        # League night: only that series' own races, never a test session.
+        # No match (e.g. the first night with Merlin) = no highlights.
+        infos = [(f, i) for f, i in infos if " Test" not in f[0][10:16]]
+        tests = tests[:2]
     for test in tests:
         hits = [f for f, i in infos if test(i)]
         if hits:
             return hits
-    return folders
+    return [] if getattr(s, "league", False) else folders
 
 
 def summary(folder_name, path):
