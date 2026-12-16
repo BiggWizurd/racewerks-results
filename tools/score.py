@@ -220,6 +220,8 @@ def page(cfg, rounds, table):
 <style>
 body{{margin:0;background:#F4F6FA;color:#012169;font-family:Inter,sans-serif}}
 header{{background:#012169;color:#fff;padding:24px 20px;border-bottom:6px solid #C8102E}}
+header>div{{max-width:1200px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}}
+header img{{height:96px;width:auto}}
 h1,h2,h3{{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;margin:0}}
 h1{{font-size:44px;font-weight:800;line-height:1}} .kick{{color:#ff8a9b;font:700 16px 'Barlow Condensed';letter-spacing:.18em}}
 main{{max-width:1200px;margin:auto;padding:20px}} h2{{font-size:28px;margin:28px 0 10px}} h3{{font-size:22px;margin:24px 0 8px}}
@@ -232,7 +234,7 @@ tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18p
 .note{{color:#4B5875;font-size:13px;margin-top:8px}}
 .home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:#012169}}
 </style></head><body>
-<header><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1></header>
+<header><div><div><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1></div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
 <main>
 <h2>Championship standings</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Starts</th>{head}</tr>
