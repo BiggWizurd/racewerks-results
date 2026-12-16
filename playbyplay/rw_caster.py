@@ -613,8 +613,57 @@ class QualiCaller:
         self.jump_called = -1e9
         self.pole_wait = None     # (call, time): held so a quick string of
                                   # new poles becomes one call
+        self.last_quali_call = -1e9   # any qualifying call, spoken
+        self.cam_called = set()       # (car, lap) already talked about
+        self.cam_since = (-1, 0.0)    # (car on camera, since when)
+        self.cam_last = -1e9
 
     POLE_HOLD = 8             # seconds to wait for someone else to beat it
+    CAM_EVERY = 45            # on-camera driver calls: at most one per this
+    CAM_QUIET = 20            # ...and only when nothing else was said lately
+    CAM_WATCH = 5             # camera must stay on the car this long
+
+    def _on_camera(self, s):
+        """A word about the driver the camera is showing, on a quiet track."""
+        car = s.cam_car
+        if car != self.cam_since[0]:
+            self.cam_since = (car, s.t)
+        if (car < 0 or s.state != "racing"
+                or s.t - self.cam_since[1] < self.CAM_WATCH
+                or s.t - self.cam_last < self.CAM_EVERY
+                or s.t - self.last_quali_call < self.CAM_QUIET
+                or self.pole_wait):
+            return []
+        c = next((x for x in s.cars if x.idx == car), None)
+        if (not c or c.on_pit or c.off_track or not 0.03 < c.pct < 0.6
+                or (s.total_laps > 0 and c.laps >= s.total_laps)
+                or (c.idx, c.laps) in self.cam_called):
+            return []
+        order = self.order()
+        if c.best <= 0 or c.idx not in self.best:
+            if c.laps == 0:
+                return []              # still on the out lap
+            text = f"{c.name} is on a first flying lap now{quali_left(s)}."
+        else:
+            pos = order.index(c.idx) + 1
+            lap = fmt_lap(self.best[c.idx])
+            if pos == 1:
+                text = random.choice([
+                    f"{c.name} is out again, trying to go even quicker than "
+                    f"the pole time of {lap}.",
+                    f"Pole sitter {c.name} is on another lap, the time to beat "
+                    f"is {lap}."])
+            else:
+                gap = self.best[c.idx] - self.best[order[0]]
+                text = random.choice([
+                    f"{c.name} is on a flying lap. The best so far is {lap}, "
+                    f"good for P{pos}.",
+                    f"{c.name} is pushing on this lap, currently P{pos}, "
+                    f"{gap:.3f}s off pole."])
+        self.cam_called.add((c.idx, c.laps))
+        self.cam_last = s.t
+        return [Call(text, 0, "quali_cam")]
+
 
     def order(self):
         return sorted(self.best, key=lambda i: self.best[i])
@@ -670,6 +719,10 @@ class QualiCaller:
                               "can improve.", 2, "quali"))
         if s.state == "done":
             calls += self.wrap_up()
+        if calls:
+            self.last_quali_call = s.t
+        else:
+            calls = self._on_camera(s)
         return calls
 
     def wrap_up(self):
@@ -2357,8 +2410,8 @@ def main():
                 welcomed = s.track
                 calls.append(Call(opener(s, s.league or a.sim), 3, "welcome"))
             calls += practice.update(s) + quali.update(s) + caller.update(s)
-            if calls:
-                last_call_wall = time.time()
+            if any(c.kind != "quali_cam" for c in calls):
+                last_call_wall = time.time()   # driver-on-camera chat doesn't
             if show and show.maybe_start(s, race_folder_name(s),
                                          time.time() - last_call_wall):
                 calls = []
