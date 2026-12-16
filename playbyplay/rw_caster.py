@@ -16,6 +16,7 @@ import json
 import os
 import queue
 import random
+import re
 import sys
 import threading
 import time
@@ -794,6 +795,7 @@ class Caller:
         self.last_recap_lap = 0
         self.white_called = False
         self.winner_called = False
+        self.checkered_t = None
         self.finish_called = False
         self.caution = False
         self.pitting = set()
@@ -1522,8 +1524,16 @@ class Caller:
     def _finish(self, live, s):
         calls = []
         if s.state in ("checkered", "done") and not self.winner_called and live:
+            # iRacing flips to checkered a moment before the winner's lap
+            # count ticks over, so give it 2 seconds before naming him
+            if self.checkered_t is None:
+                self.checkered_t = s.t
+            if s.state == "checkered" and s.t - self.checkered_t < 2.0:
+                return calls
             self.winner_called = True
-            w = live[0]
+            cars = {c.idx: c for c in live}
+            w = (cars.get(s.official_finish[0]) if s.official_finish
+                 and s.official_finish[0] in cars else live[0])
             what = "" if s.race_label == "race" else f" the {s.race_label}"
             calls.append(Call(f"CHECKERED FLAG! {w.name} wins{what} at {s.track}!",
                               3, "win"))
@@ -1999,6 +2009,8 @@ class CameraDirector:
         self.send, self.clock = send, clock
         self.manual_until = 0.0
         self.race_sessions = set()
+        self.following_until = None  # race: on a car Merlin called, until then
+        self.follow_pos = 99         # best position in that fight
         self.reset()
 
     def reset(self):
@@ -2130,6 +2142,61 @@ class CameraDirector:
         self.car, self.since, self.expect = live[1].idx, now, (live[1].idx, group)
         self.final_until = now + 1e9            # until the flag falls
         print("(Last lap and the lead is close: camera on the fight for the win.)")
+
+    FOLLOW = ("lead", "pass", "battle", "midfield", "contact", "spin",
+              "off", "drop")
+    RACE_HOLD = 20       # race: seconds before Merlin cuts to another fight
+    RACE_STAY = 45       # ...and back to Most Exciting when nothing new is said
+
+    def follow(self, calls, s, caller):
+        """Race: point the camera at the cars Merlin is calling, so viewers
+        see what he's talking about. Most Exciting runs the start and fills
+        in when nothing is going on."""
+        now = self.clock()
+        if (s.kind != "race" or s.state != "racing" or s.in_replay
+                or getattr(self, "final_until", None)
+                or now < self.manual_until
+                or caller.green_t is None or s.t - caller.green_t < 45):
+            return
+        following = self.following_until
+        if following and now >= following:
+            self.following_until = None
+            self.send(FOCUS_EXCITING, self._group(s))
+            self.expect = None
+            print("(Quiet again: camera back on Most Exciting.)")
+        cars = {c.idx: c for c in caller.cars.values() if not c.on_pit}
+        for call in calls:
+            if call.kind not in self.FOLLOW:
+                continue
+            named = []
+            for c in cars.values():
+                m = re.search(r"\b" + re.escape(c.name) + r"\b", call.text)
+                if m:
+                    named.append((m.start(), c))
+            named = [c for _, c in sorted(named, key=lambda x: x[0])][:2]
+            if not named:
+                continue
+            if s.cam_car in [c.idx for c in named]:
+                self.following_until = now + self.RACE_STAY   # already there
+                continue
+            urgent = call.priority >= 3 or call.kind in ("contact", "lead")
+            order = list(caller.order)
+            pos = min((order.index(c.idx) + 1 if c.idx in order else 99)
+                      for c in named)
+            if self.following_until and not urgent:
+                held = now - self.since
+                if held < self.RACE_HOLD:
+                    continue                     # don't ping-pong
+                if pos > self.follow_pos and held < 2 * self.RACE_HOLD:
+                    continue                     # stay with the fight further up
+            car = min(named, key=lambda c: c.progress)   # the chaser: both in shot
+            group = self._group(s)
+            self.send(car.number, group)
+            self.car, self.since, self.expect = car.idx, now, (car.idx, group)
+            self.following_until = now + self.RACE_STAY
+            self.follow_pos = pos
+            print(f"(Camera on {car.name}: {call.kind}.)")
+            return
 
     def update(self, s):
         now = self.clock()
@@ -2452,6 +2519,8 @@ def main():
                 welcomed = s.track
                 calls.append(Call(opener(s, s.league or a.sim), 3, "welcome"))
             calls += practice.update(s) + quali.update(s) + caller.update(s)
+            if director:
+                director.follow(calls, s, caller)
             if any(c.kind != "quali_cam" for c in calls):
                 last_call_wall = time.time()   # driver-on-camera chat doesn't
             if show and show.maybe_start(s, race_folder_name(s),
