@@ -134,6 +134,25 @@ def build(sd):
     return cfg, rounds, st
 
 
+def replay_url(rd):
+    """Round's YouTube replay link from season.json ("youtube": video id or full URL), or None."""
+    v = (rd.get("youtube") or "").strip()
+    if not v:
+        return None
+    return v if v.startswith("http") else f"https://www.youtube.com/watch?v={v}"
+
+
+REPLAY_CSS = ("a.replay{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px 3px 5px;border-radius:999px;"
+              "background:#FF0000;color:#fff;text-decoration:none;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.08em;vertical-align:middle}"
+              "a.replay:hover{background:#c00}a.replay svg{width:20px;height:14px}")
+REPLAY_ICON = '<svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#fff"/><path d="M11 5.5v9l8-4.5z" fill="#FF0000"/></svg>'
+
+
+def replay_button(rd):
+    u = replay_url(rd)
+    return (f'<a class="replay" href="{html.escape(u)}" target="_blank" rel="noopener">{REPLAY_ICON}WATCH THE REPLAY</a>' if u else "")
+
+
 def fmt_lap(v):
     if not v or v <= 0:
         return ""
@@ -153,6 +172,8 @@ def discord_text(cfg, rd, st):
     for t in st[:15]:
         lines.append(f"{t['rank']:>3}  {t['driver'][:21]:<22}{t['points']:>4}  {'-' + str(t['gap']) if t['gap'] else ''}")
     lines.append("```")
+    if replay_url(rd):
+        lines.append(f"▶ Watch the replay: <{replay_url(rd)}>")
     return "\n".join(lines)
 
 
@@ -185,7 +206,7 @@ def page(cfg, rounds, st):
                         f'{cell("qualify")}{cell("sprint")}{cell("feature")}<td>{f.get("laps", "")}</td><td>{str(f.get("inc", "")) + "x" if f else ""}</td>'
                         f'<td>{fmt_lap(f.get("best_lap"))}</td><td class="bn">{e(bon)}</td><td class="pt">{r["total"]}</td></tr>')
         note = f'<p class="note">{e(rd["note"])}</p>' if rd.get("note") else ""
-        races.append(f'<section><h3><span class="rd">R{rd["round"]}</span> {e(rd["track"])} <small>{e(rd["layout"])} · {rd["date"]}</small></h3>'
+        races.append(f'<section><h3><span class="rd">R{rd["round"]}</span> {e(rd["track"])} <small>{e(rd["layout"])} · {rd["date"]}</small>{replay_button(rd)}</h3>'
                      f'<div class="scroll"><table><tr><th>Pos</th><th>Driver</th><th>Qualify</th><th>Sprint</th><th>Feature</th><th>Laps</th><th>Inc</th>'
                      f'<th>Best lap</th><th>Bonus</th><th>Total</th></tr>{"".join(rows)}</table></div>{note}</section>')
     S = cfg["sessions"]
@@ -213,8 +234,10 @@ td{{padding:6px 8px;border-bottom:1px solid {T['line']};text-align:center;white-
 td.dr{{text-align:left;font-weight:600}} td.pt{{font-weight:700;font-size:16px}} td.rk{{color:{T['accent_text']};font-weight:800}}
 td.bn{{text-align:left;font-size:13px;color:#5b5370;white-space:normal;min-width:180px}} .ps{{color:#8d84a3;font-size:12px}}
 .note{{color:#5b5370;font-size:13px;margin-top:8px}}
+.home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:{T['ink']}}}
+{REPLAY_CSS}
 </style></head><body>
-<header><div><div><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1>{nxt_html}</div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
+<header><div><div><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1>{nxt_html}</div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
 <main>
 <h2>Championship standings</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Top 5</th><th>Starts</th><th>Bonus</th>{head}</tr>
