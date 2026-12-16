@@ -832,6 +832,11 @@ class Caller:
         self.last_lead_gap = None
         self.fill_turn = 0
 
+    def _underway(self, s):
+        """Past the opening scramble: a lap done, or 90 s in on a long lap."""
+        return self.leader_laps >= 1 or (
+            self.green_t is not None and s.t - self.green_t > 90)
+
     def resync(self, s):
         """After a replay: take the live order as it is now, so nothing that
         happened while we weren't watching gets called late."""
@@ -938,11 +943,19 @@ class Caller:
                 calls.append(Call(f"GREEN FLAG{what} at {s.track}! {len(order)} cars, "
                                   f"{laps}. {pole} leads them into turn one!",
                                   3, "green"))
+            if (s.state == "racing" and not s.pace and live
+                    and live[0].progress > 0.1):
+                # Merlin was started (or restarted) mid-race: pick up quietly
+                self.started = True
+                self.green_t = s.t
+                self.order = order
+                self.leader_laps = live[0].laps
+                self.resync(s)
             return calls
 
         if s.state == "racing":
             calls += self._positions(order, s)
-            if self.leader_laps >= 1:
+            if self._underway(s):
                 calls += self._battles(live, s)
                 calls += self._lead_watch(live, s)
         if s.state in ("racing", "checkered"):
@@ -955,7 +968,7 @@ class Caller:
             calls += self._caution(s)
         calls += self._finish(live, s)
         calls = self._declutter(calls, s)
-        if not calls and s.state == "racing" and self.leader_laps >= 1:
+        if not calls and s.state == "racing" and self._underway(s):
             calls += self._on_screen(live, s)
         if calls:
             self.last_talk = s.t
