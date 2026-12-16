@@ -165,6 +165,31 @@ def opener(s, league):
     return text + f". Today we're at {s.track}."
 
 
+# iRacing names a few layouts in ways an announcer wouldn't say.
+# name as iRacing gives it (lower case) -> (spoken name, folder name)
+TRACK_NAMES = {
+    "gesamtstrecke 24h": ("the Nürburgring 24 hour layout", "Nürburgring 24h"),
+    "gesamtstrecke vln": ("the Nürburgring Nordschleife and GP circuit",
+                          "Nürburgring Combined"),
+    "gesamtstrecke short w/out arena": ("the Nürburgring Nordschleife and GP circuit",
+                                        "Nürburgring Combined"),
+    "nordschleife": ("the Nürburgring Nordschleife", "Nordschleife"),
+    "nürburgring nordschleife": ("the Nürburgring Nordschleife", "Nordschleife"),
+}
+
+
+def nice_track(name, short):
+    """(spoken track name, short name) with awkward iRacing names fixed."""
+    for key in (name, short):
+        hit = TRACK_NAMES.get((key or "").strip().lower())
+        if hit:
+            return hit
+    for k, hit in TRACK_NAMES.items():           # e.g. "... Gesamtstrecke 24h"
+        if k.startswith("gesamtstrecke") and k in (name or "").lower():
+            return hit
+    return name, short
+
+
 def quali_left(s):
     """', with only 2 minutes left in qualifying' (empty if unknown)."""
     if s.session_len and 0 < s.session_len < 86400:
@@ -332,7 +357,9 @@ class IracingSource:
                        or (ir["ReplayFrameNumEnd"] or 0) > 60
                        or (ir["ReplaySessionNum"] is not None
                            and ir["ReplaySessionNum"] != num)),
-            track_short=(ir["WeekendInfo"] or {}).get("TrackDisplayShortName", ""),
+            track_short=nice_track(
+                (ir["WeekendInfo"] or {}).get("TrackDisplayName", ""),
+                (ir["WeekendInfo"] or {}).get("TrackDisplayShortName", ""))[1],
             league=bool((ir["WeekendInfo"] or {}).get("LeagueID")),
             replay_num=(ir["ReplaySessionNum"] if ir["ReplaySessionNum"]
                         is not None else -1),
@@ -355,7 +382,9 @@ class IracingSource:
             green=bool(flags & F.green), white=bool(flags & F.white),
             caution=bool(flags & (F.caution | F.caution_waving)),
             total_laps=total, time_left=ir["SessionTimeRemain"],
-            track=(ir["WeekendInfo"] or {}).get("TrackDisplayName", ""),
+            track=nice_track(
+                (ir["WeekendInfo"] or {}).get("TrackDisplayName", ""),
+                (ir["WeekendInfo"] or {}).get("TrackDisplayShortName", ""))[0],
             cars=cars, official_finish=finish)
 
 
