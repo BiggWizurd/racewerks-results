@@ -1850,7 +1850,58 @@ class AzureSpeaker:
             out.close()
 
 
-def make_speaker(rate=185, hint=""):
+class ChatterboxSpeaker(AzureSpeaker):
+    """Merlin's Derek voice: made on this PC's graphics card by the Chatterbox
+    voice window ("14 - Start Derek voice"). If that window is closed or a
+    line fails, the call is spoken by the backup voice instead."""
+
+    URL = "http://127.0.0.1:5150"
+
+    def __init__(self, voice="Merlin", backup=None):
+        self.voice, self.backup, self.chars = voice, backup, 0
+
+    @classmethod
+    def running(cls):
+        try:
+            with urllib.request.urlopen(cls.URL + "/ping", timeout=0.5) as r:
+                return r.status == 200
+        except Exception:
+            return False
+
+    def derek(self, text):
+        req = urllib.request.Request(
+            self.URL + "/speak",
+            data=json.dumps({"text": text, "voice": self.voice}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            self.chars += len(text)
+            return r.read()
+
+    def audio(self, text):
+        try:
+            return self.derek(text)
+        except Exception as e:
+            if not hasattr(self.backup, "audio"):
+                raise
+            print(f"  (Derek voice unavailable: {e}; using the backup voice)")
+            return self.backup.audio(text)
+
+    def speak(self, text):
+        try:
+            data = self.derek(text)
+        except Exception as e:
+            if self.backup is None:
+                raise
+            print(f"  (Derek voice unavailable: {e}; using the backup voice)")
+            return self.backup.speak(text)
+        import winsound
+        winsound.PlaySound(data, winsound.SND_MEMORY)
+
+
+def make_speaker(rate=185, hint="", chatterbox=True):
+    if chatterbox and ChatterboxSpeaker.running():
+        return ChatterboxSpeaker("Merlin",
+                                 make_speaker(rate, hint, chatterbox=False))
     cfg = load_voice_settings()
     if cfg.get("engine", "").lower() == "azure" and cfg.get("azure_key"):
         return AzureSpeaker(cfg["azure_key"], cfg.get("azure_region", "eastus"),
@@ -1867,6 +1918,8 @@ class Voice:
         self.rate, self.hint = rate, voice_hint
         cfg = load_voice_settings()
         kind = "Azure natural voice" if cfg.get("engine") == "azure" else "Windows voice"
+        if ChatterboxSpeaker.running():
+            kind = f"Derek (Chatterbox), with {kind} as backup"
         print(f"Voice: {kind}.")
         self.q = queue.Queue(maxsize=8)
         self.speaking = False
