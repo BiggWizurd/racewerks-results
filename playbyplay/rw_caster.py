@@ -80,6 +80,8 @@ class Snapshot:
     car_kind: str = ""               # e.g. "Super Formula Lights" (series)
     season_id: int = 0               # iRacing league season, tells series apart
     event_id: int = 0                # iRacing subsession: one per race event
+    warmup: bool = False             # this session is a warmup
+    warmup_ahead: bool = False       # a warmup comes later tonight
     cam_group: int = 0               # camera iRacing is using (TV1, Chase...)
     cam_groups: list = field(default_factory=list)   # (number, name)
     replay_t: float = -1.0           # and where in it, seconds
@@ -209,10 +211,16 @@ def quali_left(s):
 
 
 def last_name(name):
+    """Short name for lists (top 5, grid): nickname, else first name.
+    League sessions give names like 'Ron Bigg Wizurd', where the last word
+    is the iRacing league nickname, not a surname."""
     if name in nicknames().values():      # "The Vin" stays "The Vin"
         return name
+    nick = nicknames().get(" ".join(name.split()).lower())
+    if nick:
+        return nick
     parts = name.split()
-    return parts[-1] if parts else name
+    return parts[0] if parts else name
 
 
 def fmt_lap(sec):
@@ -299,6 +307,10 @@ class IracingSource:
                  else "feature" if "feature" in sname else "race")
         earlier_race = any(racey(x) for x in sessions[:num])
         more_races = any(racey(x) for x in sessions[num + 1:])
+        warmup = "warmup" in stype or "warm" in sname
+        warmup_ahead = any("warm" in str(x.get("SessionType", "")).lower()
+                           or "warm" in str(x.get("SessionName", "")).lower()
+                           for x in sessions[num + 1:])
 
         st = ir["SessionState"]
         state = {S.racing: "racing", S.checkered: "checkered",
@@ -360,7 +372,8 @@ class IracingSource:
             t=ir["SessionTime"] or 0.0, is_race=is_race, state=state,
             est_lap=float((ir["DriverInfo"] or {}).get("DriverCarEstLapTime") or 0),
             session_len=sess_len, race_label=label, more_races=more_races,
-            grid_from_track=earlier_race,
+            grid_from_track=earlier_race, warmup=warmup,
+            warmup_ahead=warmup_ahead,
             pace=st == S.parade_laps,
             in_replay=((ir["WeekendInfo"] or {}).get("SimMode") == "replay"
                        or (ir["ReplayFrameNumEnd"] or 0) > 60
@@ -2386,15 +2399,18 @@ def log_call(s, c, caller, sim=False):
                     f"Day: {time.strftime('%A')} | Event: {s.event_id}\n")
     h, rem = divmod(int(s.t), 3600)
     m, sec = divmod(rem, 60)
-    where = stamp(s, caller)
     stars = {3: "***", 2: "** ", 1: "*  "}.get(c.priority, "   ")
     if c.kind in ("contact", "spin", "drop", "off", "lead", "pass", "win"):
         stars = "CLIP"
     elif c.kind in ("midfield", "aftermath"):
         stars = "+"                      # action, so highlight clips use it
+    # One time, the same as the button box's big clock for that session,
+    # then the lap. The bit in [] at the end is for the highlights matcher.
+    label = (s.race_label if s.kind == "race" else s.kind).upper()
+    lap = str(caller.leader_laps + 1) if s.kind == "race" else "-"
     with open(path, "a", encoding="utf-8") as f:
-        f.write(f"{stars:<4} {time.strftime('%H:%M:%S')}  {where:<34}"
-                f"  session {h}:{m:02d}:{sec:02d} #{s.session}  {c.text}\n")
+        f.write(f"{stars:<4} {label:<8} {mmss(s.t):>7}  lap {lap:<3} {c.text}"
+                f"   [#{s.session} {h}:{m:02d}:{sec:02d}]\n")
 
 
 # ---------------------------------------------------------------- main

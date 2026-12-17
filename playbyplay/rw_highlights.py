@@ -260,13 +260,22 @@ def read_calls(path):
     except OSError:
         return out
     for line in lines:
-        m = re.search(r"session (\d+):(\d\d):(\d\d) #(\d+)\s+(.*)$", line)
-        if not m or not line[:4].strip():       # skip unstarred filler
+        if not line[:4].strip():                # skip unstarred filler
             continue
-        h, mi, se, num, text = m.groups()
-        lap = re.search(r"lap (\d+)", line[:60])
+        m = re.search(r"lap (\S+)\s+(.*?)\s+\[#(\d+) (\d+):(\d\d):(\d\d)\]$",
+                      line)                      # since 2026-12-17
+        if m:
+            lap, text, num, h, mi, se = m.groups()
+            lap = lap if lap.isdigit() else ""
+        else:
+            m = re.search(r"session (\d+):(\d\d):(\d\d) #(\d+)\s+(.*)$", line)
+            if not m:
+                continue
+            h, mi, se, num, text = m.groups()
+            lap = re.search(r"lap (\d+)", line[:60])
+            lap = lap.group(1) if lap else ""
         out.append((int(num), int(h) * 3600 + int(mi) * 60 + int(se),
-                    lap.group(1) if lap else "", text.strip()))
+                    lap, text.strip()))
     return out
 
 
@@ -439,9 +448,15 @@ class HighlightShow:
             return False
         if s.kind not in ("practice", "qualify") or s.in_replay:
             return False
-        if s.kind == "practice" and s.t < 120:
+        warmup = getattr(s, "warmup", False)
+        if getattr(s, "warmup_ahead", False) and not warmup:
+            return False          # heat nights: save it for the warmup
+        if warmup:                # short break before the feature: go now
+            if s.t < 5:
+                return False
+        elif s.kind == "practice" and s.t < 120:
             return False
-        if quiet_for < 30:
+        elif quiet_for < 30:
             return False
         folders = [f for f in race_folders() if f[0] != current_folder]
         folders = same_series(folders, s)  # Open Wheel nights show Open Wheel
@@ -450,6 +465,7 @@ class HighlightShow:
             return False
         self.done_tonight = True
         self.running = True
+        self.max_clips = 5 if warmup else MAX_CLIPS   # fits a 3 minute warmup
         threading.Thread(target=self._run, args=(folders[-1], s.kind),
                          daemon=True).start()
         return True
@@ -476,7 +492,7 @@ class HighlightShow:
             start = time.time()
             notes, calls = read_notes(path), read_calls(path)
             self.lead = 0
-            for n, clip in enumerate(clips[:MAX_CLIPS]):
+            for n, clip in enumerate(clips[:getattr(self, "max_clips", MAX_CLIPS)]):
                 if time.time() - start > MAX_SECONDS:
                     break
                 self._play(cl, path, clip, notes, calls)
