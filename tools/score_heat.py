@@ -62,6 +62,13 @@ def score_session(rows, scheme, pct, is_qual=False):
     return res
 
 
+
+def drop_rounds(per_round, raced, done, n_drop):
+    """Pick the rounds a driver drops: lowest scores first among droppable rounds, missed rounds before raced ones on ties."""
+    cand = sorted((per_round.get(rd["round"], 0), rd["round"] in raced, rd["round"]) for rd in done if not rd.get("no_drop"))
+    return {c[2] for c in cand[:n_drop]}
+
+
 def build(sd):
     sd = Path(sd)
     cfg = json.loads((sd / "season.json").read_text())
@@ -109,24 +116,26 @@ def build(sd):
     table = {}
     for rd in done:
         for r in rd["results"]:
-            t = table.setdefault(r["cust_id"], {"driver": r["driver"], "per_round": {}, "finishes": [], "bonus": 0})
+            t = table.setdefault(r["cust_id"], {"driver": r["driver"], "per_round": {}, "finishes": [], "bonus": 0, "raced": set()})
             t["per_round"][rd["round"]] = r["total"]
             t["bonus"] += r["bonus_pts"]
             f = r["s"].get("feature")
             if f and f["laps"] > 0:
                 t["finishes"].append(f["finish"])
+                t["raced"].add(rd["round"])
     keep = len(cfg["rounds"]) - cfg["drops"]
     n_drop = max(0, len(done) - keep)
     for t in table.values():
         scores = [t["per_round"].get(rd["round"], 0) for rd in done]
-        droppable = sorted(t["per_round"].get(rd["round"], 0) for rd in done if not rd.get("no_drop"))
+        t["dropped_rounds"] = drop_rounds(t["per_round"], t["raced"], done, n_drop)
         t["gross"] = sum(scores)
-        t["points"] = t["gross"] - sum(droppable[:n_drop])
+        t["points"] = t["gross"] - sum(t["per_round"].get(n, 0) for n in t["dropped_rounds"])
         t["dropped"] = t["gross"] - t["points"]
         t["wins"] = t["finishes"].count(1)
         t["podiums"] = sum(1 for p in t["finishes"] if p <= 3)
         t["top5"] = sum(1 for p in t["finishes"] if p <= 5)
         t["starts"] = len(t["finishes"])  # features started with at least 1 lap, like SimRacerHub
+        t["counted"] = len(t["raced"] - t["dropped_rounds"])
     st = sorted(table.values(), key=lambda t: (-t["points"], -t["wins"], t["driver"]))
     for t in st:
         t["rank"] = 1 + sum(1 for o in st if o["points"] > t["points"])  # ties share a position, like SimRacerHub
@@ -186,9 +195,9 @@ def discord_text(cfg, rd, st):
         g = lambda k: r["s"][k]["pts"] if k in r["s"] else 0
         pos = r["feature_pos"] if r["feature_pos"] < 99 else "-"
         lines.append(f"{pos:>3}  {r['driver'][:20]:<21}{g('qualify'):>3}{g('sprint'):>4}{g('feature'):>4}{r['bonus_pts']:>4}{r['total']:>5}")
-    lines += ["```", "**Championship**", "```"]
+    lines += ["```", "**Championship**", "```", f"{'':>3}  {'Driver':<22}{'Pts':>4}  {'Gap':>4}  Raced/Counted"]
     for t in st[:15]:
-        lines.append(f"{t['rank']:>3}  {t['driver'][:21]:<22}{t['points']:>4}  {'-' + str(t['gap']) if t['gap'] else ''}")
+        lines.append(f"{t['rank']:>3}  {t['driver'][:21]:<22}{t['points']:>4}  {'-' + str(t['gap']) if t['gap'] else '':>4}  {t['starts']:>3} / {t['counted']}")
     lines.append("```")
     if replay_url(rd):
         lines.append(f"▶ Watch the replay: <{replay_url(rd)}>")
@@ -202,9 +211,10 @@ def page(cfg, rounds, st):
     head = "".join(f'<th title="{e(r["track"])} {e(r["layout"])}">R{r["round"]}</th>' for r in rounds)
     body = []
     for t in st:
-        cells = "".join(f"<td>{'' if r['results'] is None else t['per_round'].get(r['round'], '·')}</td>" for r in rounds)
+        dcls = lambda r: ' class="drop" title="Dropped"' if r["round"] in t["dropped_rounds"] and r["round"] in t["per_round"] else ""
+        cells = "".join(f"<td{dcls(r)}>{'' if r['results'] is None else t['per_round'].get(r['round'], '·')}</td>" for r in rounds)
         body.append(f'<tr><td class="rk">{t["rank"]}</td><td class="dr">{e(t["driver"])}</td><td class="pt">{t["points"]}</td>'
-                    f'<td>{t["gap"] or ""}</td><td>{t["wins"]}</td><td>{t["podiums"]}</td><td>{t["top5"]}</td><td>{t["starts"]}</td>'
+                    f'<td>{t["gap"] or ""}</td><td>{t["wins"]}</td><td>{t["podiums"]}</td><td>{t["top5"]}</td><td>{t["starts"]}</td><td>{t["counted"]}</td>'
                     f'<td>{t["bonus"]}</td>{cells}</tr>')
     races = []
     for rd in reversed(done):
@@ -251,6 +261,7 @@ th{{background:{T['ink']};color:#fff;font:700 14px 'Barlow Condensed';letter-spa
 td{{padding:6px 8px;border-bottom:1px solid {T['line']};text-align:center;white-space:nowrap}}
 td.dr{{text-align:left;font-weight:600}} td.pt{{font-weight:700;font-size:16px}} td.rk{{color:{T['accent_text']};font-weight:800}}
 td.bn{{text-align:left;font-size:13px;color:#5b5370;white-space:normal;min-width:180px}} .ps{{color:#8d84a3;font-size:12px}}
+td.drop{{color:#A79FB8;text-decoration:line-through}}
 .note{{color:#5b5370;font-size:13px;margin-top:8px}}
 .home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:{T['ink']}}}
 {REPLAY_CSS}
@@ -258,12 +269,12 @@ td.bn{{text-align:left;font-size:13px;color:#5b5370;white-space:normal;min-width
 <header><div><div><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1>{nxt_html}</div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
 <main>
 <h2>Championship standings</h2>
-<div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Top 5</th><th>Starts</th><th>Bonus</th>{head}</tr>
+<div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Top 5</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th><th>Bonus</th>{head}</tr>
 {''.join(body)}</table></div>
 <p class="note">Same scoring as SimRacerHub. Qualifying {pts('qualify')}. Sprint {pts('sprint')}. Feature {pts('feature')}.
 Bonuses: sprint +1 most positions gained, +1 for 0 incidents; feature +1 most positions gained, +1 fastest lap, +2 for 0 incidents
 (0-incident bonuses need {cfg.get('clean_finish_pct', 99)}% of the laps and still running). No points for 0 laps.
-Best {keep} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops). Wins and podiums count the feature. Tied drivers share a position.</p>
+Best {keep} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops). Raced = features started; Counted = raced rounds still counting after drops; struck-through scores are dropped. Wins and podiums count the feature. Tied drivers share a position.</p>
 {upcoming_html(rounds)}
 <h2>Race results</h2>
 {''.join(races)}

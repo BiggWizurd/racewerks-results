@@ -102,6 +102,13 @@ def score_race(rows, cfg, mult=1):
     return rows
 
 
+
+def drop_rounds(per_round, raced, done, n_drop):
+    """Pick the rounds a driver drops: lowest scores first among droppable rounds, missed rounds before raced ones on ties."""
+    cand = sorted((per_round.get(rd["round"], 0), rd["round"] in raced, rd["round"]) for rd in done if not rd.get("no_drop"))
+    return {c[2] for c in cand[:n_drop]}
+
+
 # ---------------------------------------------------------------- season
 def build(season_dir):
     sd = Path(season_dir)
@@ -134,26 +141,25 @@ def build(season_dir):
     for rd in done:
         for r in rd["results"]:
             key = r["cust_id"] or r["driver"]
-            d = drivers.setdefault(key, {"driver": r["driver"], "per_round": {}, "finishes": []})
+            d = drivers.setdefault(key, {"driver": r["driver"], "per_round": {}, "finishes": [], "raced": set()})
             d["driver"] = r["driver"]  # latest spelling
             d["per_round"][rd["round"]] = r["total"]
             if r["laps"] > 0:
                 d["finishes"].append(r["pos"])
+                d["raced"].add(rd["round"])
     keep = len(cfg["rounds"]) - cfg["drops"]
     for d in drivers.values():
         scores = [d["per_round"].get(rd["round"], 0) for rd in done]
         # drops only start once more rounds are run than are kept; rounds marked no_drop can't be dropped
         n_drop = max(0, len(done) - keep)
-        droppable = sorted(d["per_round"].get(rd["round"], 0) for rd in done if not rd.get("no_drop"))
-        best = scores[:]
-        for v in droppable[:n_drop]:
-            best.remove(v)
+        d["dropped_rounds"] = drop_rounds(d["per_round"], d["raced"], done, n_drop)
         d["gross"] = sum(scores)
-        d["points"] = sum(best)
+        d["points"] = d["gross"] - sum(d["per_round"].get(n, 0) for n in d["dropped_rounds"])
         d["dropped"] = d["gross"] - d["points"]
         d["wins"] = d["finishes"].count(1)
         d["podiums"] = sum(1 for p in d["finishes"] if p <= 3)
         d["starts"] = len(d["finishes"])
+        d["counted"] = len(d["raced"] - d["dropped_rounds"])
     tiebreak = lambda d: (-d["points"], *[-d["finishes"].count(p) for p in range(1, 41)])
     table = sorted(drivers.values(), key=tiebreak)
     for i, d in enumerate(table):
@@ -181,9 +187,9 @@ def discord_text(cfg, rd, table):
         if r["penalty"]:
             b = (b + ", " if b else "") + f"penalty {r['penalty']}"
         lines.append(f"{r['pos']:>3}  {r['driver'][:21]:<22}{r['total']:>4}  {b}")
-    lines += ["```", "**Championship**", "```"]
+    lines += ["```", "**Championship**", "```", f"{'':>3}  {'Driver':<22}{'Pts':>4}  {'Gap':>4}  Raced/Counted"]
     for d in table[:15]:
-        lines.append(f"{d['rank']:>3}  {d['driver'][:21]:<22}{d['points']:>4}  {'-' + str(d['gap']) if d['gap'] else ''}")
+        lines.append(f"{d['rank']:>3}  {d['driver'][:21]:<22}{d['points']:>4}  {'-' + str(d['gap']) if d['gap'] else '':>4}  {d['starts']:>3} / {d['counted']}")
     lines.append("```")
     if replay_url(rd):
         lines.append(f"▶ Watch the replay: <{replay_url(rd)}>")
@@ -199,10 +205,11 @@ def page(cfg, rounds, table):
         cells = []
         for r in rounds:
             v = d["per_round"].get(r["round"])
-            cells.append(f"<td>{'' if r['results'] is None else (v if v is not None else '·')}</td>")
+            cls = ' class="drop" title="Dropped"' if r["round"] in d["dropped_rounds"] and v is not None else ""
+            cells.append(f"<td{cls}>{'' if r['results'] is None else (v if v is not None else '·')}</td>")
         body.append(f'<tr><td class="rk">{d["rank"]}</td><td class="dr">{e(d["driver"])}</td>'
                     f'<td class="pt">{d["points"]}</td><td>{d["gap"] or ""}</td>'
-                    f'<td>{d["wins"]}</td><td>{d["podiums"]}</td><td>{d["starts"]}</td>{"".join(cells)}</tr>')
+                    f'<td>{d["wins"]}</td><td>{d["podiums"]}</td><td>{d["starts"]}</td><td>{d["counted"]}</td>{"".join(cells)}</tr>')
     races = []
     for r in reversed(done):
         rows = "".join(
@@ -236,6 +243,7 @@ th{{background:#012169;color:#fff;font:700 14px 'Barlow Condensed';letter-spacin
 td{{padding:6px 8px;border-bottom:1px solid #E1E6EF;text-align:center;white-space:nowrap}}
 td.dr{{text-align:left;font-weight:600}} td.pt{{font-weight:700;font-size:16px}} td.rk{{color:#C8102E;font-weight:700}}
 tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18px}}
+td.drop{{color:#9AA3B5;text-decoration:line-through}}
 .note{{color:#4B5875;font-size:13px;margin-top:8px}}
 .home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:#012169}}
 {REPLAY_CSS}
@@ -243,10 +251,10 @@ tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18p
 <header><div><div><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1></div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
 <main>
 <h2>Championship standings</h2>
-<div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Starts</th>{head}</tr>
+<div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th>{head}</tr>
 {''.join(body) or '<tr><td colspan="30">No races yet. First race: ' + e(rounds[0]['date']) + '</td></tr>'}</table></div>
 <p class="note">Points: {pts}. Bonus +1 each for pole, fastest race lap, and a clean (0x) finish on the lead lap.
-No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops).{extra}</p>
+No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops). Raced = races started; Counted = raced rounds still counting after drops; struck-through scores are dropped.{extra}</p>
 {upcoming_html(rounds)}
 <h2>Race results</h2>
 {''.join(races)}
