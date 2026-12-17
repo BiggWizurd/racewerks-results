@@ -1892,7 +1892,7 @@ class ChatterboxSpeaker(AzureSpeaker):
         parts = re.split(r"(?<=[.!?])\s+", text.strip())
         out = []
         for p in parts:                    # keep very short bits together
-            if out and len(out[-1]) < 25:
+            if out and len(out[-1]) < 12:
                 out[-1] += " " + p
             else:
                 out.append(p)
