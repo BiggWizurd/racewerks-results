@@ -339,7 +339,8 @@ class IracingSource:
                 idx=i, name=clean_name(d.get("UserName", f"Car {i}")),
                 number=str(d.get("CarNumber", "")),
                 laps=max(laps[i], 0), pct=max(pct[i], 0.0),
-                on_pit=bool(pit[i]), off_track=surf[i] == 0,
+                on_pit=bool(pit[i]) or surf[i] in (1, 2),   # pit road, stall or pit entry
+                off_track=surf[i] == 0,
                 best=best[i], last=last[i], behind_leader=f2[i],
                 incidents=max(d.get("CurDriverIncidentCount", -1),
                               inc.get(i, -1))))
@@ -1421,6 +1422,9 @@ class Caller:
             while len(h) > 2 and s.t - h[1][0] >= 2.0:
                 h.pop(0)
             span = s.t - h[0][0]
+            if c.on_pit:
+                self.last_pit[c.idx] = s.t        # pit stops aren't spins
+                self.slow.pop(c.idx, None)
             if span < 1.5 or c.on_pit or s.t - self.last_pit.get(c.idx, -1e9) < 10:
                 continue
             rate = (c.progress - h[0][1]) / span * ref   # 1.0 = normal pace
@@ -1464,7 +1468,11 @@ class Caller:
                     f"{c.name} spins from P{p}!",
                     f"Oh, {c.name} is around! Spun from P{p}.",
                     f"Big moment for {c.name}, nearly stopped on track in P{p}.",
-                    f"{c.name} loops it from P{p}!",
+                    f"{c.name} gets it wrong and goes around in P{p}!",
+                    f"Big slide for {c.name} in P{p}!",
+                    f"Half spin for {c.name} in P{p}!",
+                    f"{c.name} has lost it, facing the wrong way from P{p}!",
+                    f"Whoa, {c.name} is sideways in P{p}!",
                 ]), 2 if pos < 10 else 0 if pos < 15 else -1, "spin"))
         calls += self._aftermath(live, s)
         # incident points, when iRacing shares them (league admins can see them)
