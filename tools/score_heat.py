@@ -144,13 +144,31 @@ def replay_url(rd):
 
 REPLAY_CSS = ("a.replay{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px 3px 5px;border-radius:999px;"
               "background:#FF0000;color:#fff;text-decoration:none;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.08em;vertical-align:middle}"
-              "a.replay:hover{background:#c00}a.replay svg{width:20px;height:14px}")
+              "a.replay:hover{background:#c00}.soon{color:#7a7f87;font-weight:400;font-size:13px}table.up td.rk{font-size:inherit}a.replay svg{width:20px;height:14px}")
 REPLAY_ICON = '<svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#fff"/><path d="M11 5.5v9l8-4.5z" fill="#FF0000"/></svg>'
 
 
 def replay_button(rd):
     u = replay_url(rd)
     return (f'<a class="replay" href="{html.escape(u)}" target="_blank" rel="noopener">{REPLAY_ICON}WATCH THE REPLAY</a>' if u else "")
+
+
+def upcoming_html(rounds):
+    """'Upcoming races' table: rounds without results yet, with the YouTube stream link once it exists."""
+    import datetime
+    e = html.escape
+    up = [r for r in rounds if r["results"] is None]
+    if not up:
+        return ""
+    rows = []
+    for r in up:
+        d = datetime.date.fromisoformat(r["date"]).strftime("%a, %b %-d, %Y")
+        u = replay_url(r)
+        link = (f'<a class="replay" href="{e(u)}" target="_blank" rel="noopener">{REPLAY_ICON}WATCH LIVE</a>' if u
+                else '<span class="soon">Stream link coming soon</span>')
+        rows.append(f'<tr><td class="rk">R{r["round"]}</td><td>{d}</td><td class="dr">{e(r["track"])} <span class="soon">{e(r["layout"])}</span></td><td>{link}</td></tr>')
+    return ('<h2>Upcoming races</h2><div class="scroll"><table class="up"><tr><th>Rd</th><th>Date</th><th>Track</th><th>YouTube stream</th></tr>'
+            + "".join(rows) + '</table></div><p class="note">Streams go live on BiggWizurd TV. The same link becomes the replay after the race.</p>')
 
 
 def fmt_lap(v):
@@ -246,6 +264,7 @@ td.bn{{text-align:left;font-size:13px;color:#5b5370;white-space:normal;min-width
 Bonuses: sprint +1 most positions gained, +1 for 0 incidents; feature +1 most positions gained, +1 fastest lap, +2 for 0 incidents
 (0-incident bonuses need {cfg.get('clean_finish_pct', 99)}% of the laps and still running). No points for 0 laps.
 Best {keep} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops). Wins and podiums count the feature. Tied drivers share a position.</p>
+{upcoming_html(rounds)}
 <h2>Race results</h2>
 {''.join(races)}
 </main></body></html>"""

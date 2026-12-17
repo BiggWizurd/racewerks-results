@@ -21,6 +21,8 @@ Each season page takes its colors from `"theme"` in season.json.
 
 Replay links: give a round `"youtube": "<video id>"` in season.json (the id from its scheduled YouTube stream, or a full URL).
 Once that round has results, its heading shows a "Watch the replay" button and the Discord results post adds the link.
+Rounds without one show no button. The home page "Next races" box (tools/home_upcoming.py, run by publish.py) lists the next 3 unscored rounds from all seasons with their stream links; `stream_time` in season.json is shown with the date.
+
 Rounds without one show no button.
 
 ## Live play-by-play
