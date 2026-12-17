@@ -324,6 +324,13 @@ class IracingSource:
         grid = [r.get("CarIdx") for r in sorted(
             ((ir["QualifyResultsInfo"] or {}).get("Results") or []),
             key=lambda r: r.get("Position", 999)) if r.get("CarIdx") is not None]
+        if not grid:          # league heat nights: no QualifyResultsInfo, so
+            for sd in sessions[:num]:       # take the qualifying session's finish
+                if "qualify" in str(sd.get("SessionType", "")).lower():
+                    res = sd.get("ResultsPositions") or []
+                    grid = [r.get("CarIdx") for r in sorted(
+                        res, key=lambda r: r.get("Position", 999))
+                        if r.get("CarIdx") is not None]
         inc = {}
         for r in (sess.get("ResultsPositions") or []):   # updated at the line
             if r.get("CarIdx") is not None:
