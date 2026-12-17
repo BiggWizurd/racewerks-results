@@ -1868,7 +1868,17 @@ class ChatterboxSpeaker(AzureSpeaker):
         except Exception:
             return False
 
+    @staticmethod
+    def say_times(text):
+        """Chatterbox reads '1 14 point 3' as one big number; say it as a
+        lap time instead: '1 minute 14 point 3'."""
+        text = re.sub(r"\b(\d+):(\d\d)\.(\d)\d*", r"\1 \2 point \3", text)
+        return re.sub(r"\b(\d) (\d\d) point (\d)\b",
+                      lambda m: f"{m.group(1)} minute{'' if m.group(1) == '1' else 's'}"
+                                f" {m.group(2)} point {m.group(3)}", text)
+
     def derek(self, text):
+        text = self.say_times(text)
         req = urllib.request.Request(
             self.URL + "/speak",
             data=json.dumps({"text": text, "voice": self.voice}).encode(),
