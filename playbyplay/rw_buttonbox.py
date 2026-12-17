@@ -234,8 +234,10 @@ class DemoIracing:
                  "SessionTime": "900.0000 sec", "SessionLaps": "unlimited"},
                 {"SessionNum": 1, "SessionType": "Lone Qualify", "SessionName": "QUALIFY",
                  "SessionTime": "600.0000 sec", "SessionLaps": "unlimited"},
-                {"SessionNum": 2, "SessionType": "Race", "SessionName": "RACE",
-                 "SessionTime": "1800.0000 sec", "SessionLaps": "unlimited"}]},
+                {"SessionNum": 2, "SessionType": "Race", "SessionName": "HEAT 1",
+                 "SessionTime": "1200.0000 sec", "SessionLaps": "12"},
+                {"SessionNum": 3, "SessionType": "Race", "SessionName": "FEATURE",
+                 "SessionTime": "2700.0000 sec", "SessionLaps": "unlimited"}]},
             "DriverInfo": {"Drivers": [
                 {"CarIdx": i, "UserName": n, "CarNumber": str(i * 7 + 3),
                  "CarIsPaceCar": 0, "IsSpectator": 0}
@@ -374,7 +376,13 @@ class ButtonBox(tk.Tk):
 
         self.lbl_watch = tk.Label(info, text="", bg=PANEL, fg=TEXT, anchor="w",
                                   font=("Segoe UI", 10))
-        self.lbl_watch.pack(fill="x", padx=10, pady=(0, 8))
+        self.lbl_watch.pack(fill="x", padx=10, pady=(0, 4))
+
+        # session list (QUALIFY / HEAT 1 / FEATURE ...), current one lit
+        self.sess_frame = tk.Frame(info, bg=PANEL)
+        self.sess_frame.pack(fill="x", padx=10, pady=(0, 8))
+        self.sess_rows = []         # [(num, name_label, len_label)]
+        self.sess_key = None
 
         # camera row
         row = tk.Frame(self, bg=BG)
@@ -582,6 +590,39 @@ class ButtonBox(tk.Tk):
             self.lbl_session.configure(text=f"Read error: {e}"[:60], fg=DIM)
         self.after(150, self.tick)
 
+    def _session_list(self, sessions, current):
+        """iRacing-style list: QUALIFY 9 Min, 4L / HEAT 1 20 Min, 12L ..."""
+        items = []
+        for num in sorted(k for k in sessions if k is not None):
+            ss = sessions[num]
+            name = (ss.get("SessionName") or ss.get("SessionType") or "").upper()
+            secs = parse_secs(ss.get("SessionTime"))
+            laps = parse_laps(ss.get("SessionLaps"))
+            parts = []
+            if secs and secs < 100000:
+                parts.append(f"{round(secs / 60)} Min")
+            if laps:
+                parts.append(f"{laps}L")
+            items.append((num, name, ", ".join(parts)))
+        if items != self.sess_key:
+            self.sess_key = items
+            for w in self.sess_frame.winfo_children():
+                w.destroy()
+            self.sess_rows = []
+            for r, (num, name, length) in enumerate(items):
+                a = tk.Label(self.sess_frame, text=name, bg=PANEL, anchor="w",
+                             font=("Segoe UI", 9, "bold"))
+                b = tk.Label(self.sess_frame, text=length, bg=PANEL, anchor="w",
+                             font=("Segoe UI", 9))
+                a.grid(row=r, column=0, sticky="w")
+                b.grid(row=r, column=1, sticky="w", padx=(16, 0))
+                self.sess_rows.append((num, a, b))
+        for num, a, b in self.sess_rows:
+            if num == current:
+                a.configure(fg="#ffc629"); b.configure(fg=TEXT)
+            else:
+                a.configure(fg="#6b7280"); b.configure(fg="#6b7280")
+
     def refresh(self):
         d = self.data
         if not d:
@@ -648,6 +689,7 @@ class ButtonBox(tk.Tk):
         # session + clock (replay clock, which equals live when live)
         snum = d.get("ReplaySessionNum", d.get("SessionNum", 0))
         sess = sessions.get(snum, {})
+        self._session_list(sessions, snum)
         stype = (sess.get("SessionName") or sess.get("SessionType") or "Session").upper()
         self.lbl_session.configure(text=stype, fg=TEXT)
         t = d.get("ReplaySessionTime") or 0.0
