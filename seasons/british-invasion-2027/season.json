@@ -13,6 +13,8 @@
     "fastest_lap": 1,
     "clean_lead_lap": 1
   },
+  "stream_time": "8 PM ET / 6 PM MT",
+  "home_color": "#C8102E",
   "rounds": [
     {"round": 1, "date": "2027-01-30", "track": "Laguna Seca", "layout": "Full Course", "youtube": "eFRAON0YVFg"},
     {"round": 2, "date": "2027-02-06", "track": "Summit Point", "layout": "Summit Point Raceway", "youtube": "WOYpXgVXZhk"},

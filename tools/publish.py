@@ -13,6 +13,8 @@ for sd in sorted((root / "seasons").iterdir()):
         (root / sd.name).mkdir(exist_ok=True)
         shutil.copy(sd / "out/index.html", root / sd.name / "index.html")
 
+subprocess.run([sys.executable, str(root / "tools/home_upcoming.py")], check=True)
+
 for f in sys.argv[1:]:
     m = re.match(r"seasons/([^/]+)/races/round-(\d+)\.(json|csv)$", f)
     if not m:
