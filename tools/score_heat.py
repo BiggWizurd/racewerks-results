@@ -195,9 +195,9 @@ def discord_text(cfg, rd, st):
         g = lambda k: r["s"][k]["pts"] if k in r["s"] else 0
         pos = r["feature_pos"] if r["feature_pos"] < 99 else "-"
         lines.append(f"{pos:>3}  {r['driver'][:20]:<21}{g('qualify'):>3}{g('sprint'):>4}{g('feature'):>4}{r['bonus_pts']:>4}{r['total']:>5}")
-    lines += ["```", "**Championship**", "```", f"{'':>3}  {'Driver':<22}{'Pts':>4}  {'Gap':>4}  Raced/Counted"]
+    lines += ["```", "**Championship**", "```", f"{'':>3}  {'Driver':<22}{'Pts':>4}  {'Gap':>4}  Raced Counted"]
     for t in st[:15]:
-        lines.append(f"{t['rank']:>3}  {t['driver'][:21]:<22}{t['points']:>4}  {'-' + str(t['gap']) if t['gap'] else '':>4}  {t['starts']:>3} / {t['counted']}")
+        lines.append(f"{t['rank']:>3}  {t['driver'][:21]:<22}{t['points']:>4}  {'-' + str(t['gap']) if t['gap'] else '':>4}  {t['starts']:>5}  {t['counted']:>3}/{len(cfg['rounds']) - cfg['drops']}")
     lines.append("```")
     if replay_url(rd):
         lines.append(f"▶ Watch the replay: <{replay_url(rd)}>")
@@ -214,7 +214,7 @@ def page(cfg, rounds, st):
         dcls = lambda r: ' class="drop" title="Dropped"' if r["round"] in t["dropped_rounds"] and r["round"] in t["per_round"] else ""
         cells = "".join(f"<td{dcls(r)}>{'' if r['results'] is None else t['per_round'].get(r['round'], '·')}</td>" for r in rounds)
         body.append(f'<tr><td class="rk">{t["rank"]}</td><td class="dr">{e(t["driver"])}</td><td class="pt">{t["points"]}</td>'
-                    f'<td>{t["gap"] or ""}</td><td>{t["wins"]}</td><td>{t["podiums"]}</td><td>{t["top5"]}</td><td>{t["starts"]}</td><td>{t["counted"]}</td>'
+                    f'<td>{t["gap"] or ""}</td><td>{t["wins"]}</td><td>{t["podiums"]}</td><td>{t["top5"]}</td><td>{t["starts"]}</td><td>{t["counted"]}/{len(cfg["rounds"]) - cfg["drops"]}</td>'
                     f'<td>{t["bonus"]}</td>{cells}</tr>')
     races = []
     for rd in reversed(done):

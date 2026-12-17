@@ -187,9 +187,9 @@ def discord_text(cfg, rd, table):
         if r["penalty"]:
             b = (b + ", " if b else "") + f"penalty {r['penalty']}"
         lines.append(f"{r['pos']:>3}  {r['driver'][:21]:<22}{r['total']:>4}  {b}")
-    lines += ["```", "**Championship**", "```", f"{'':>3}  {'Driver':<22}{'Pts':>4}  {'Gap':>4}  Raced/Counted"]
+    lines += ["```", "**Championship**", "```", f"{'':>3}  {'Driver':<22}{'Pts':>4}  {'Gap':>4}  Raced Counted"]
     for d in table[:15]:
-        lines.append(f"{d['rank']:>3}  {d['driver'][:21]:<22}{d['points']:>4}  {'-' + str(d['gap']) if d['gap'] else '':>4}  {d['starts']:>3} / {d['counted']}")
+        lines.append(f"{d['rank']:>3}  {d['driver'][:21]:<22}{d['points']:>4}  {'-' + str(d['gap']) if d['gap'] else '':>4}  {d['starts']:>5}  {d['counted']:>3}/{len(cfg['rounds']) - cfg['drops']}")
     lines.append("```")
     if replay_url(rd):
         lines.append(f"▶ Watch the replay: <{replay_url(rd)}>")
@@ -209,7 +209,7 @@ def page(cfg, rounds, table):
             cells.append(f"<td{cls}>{'' if r['results'] is None else (v if v is not None else '·')}</td>")
         body.append(f'<tr><td class="rk">{d["rank"]}</td><td class="dr">{e(d["driver"])}</td>'
                     f'<td class="pt">{d["points"]}</td><td>{d["gap"] or ""}</td>'
-                    f'<td>{d["wins"]}</td><td>{d["podiums"]}</td><td>{d["starts"]}</td><td>{d["counted"]}</td>{"".join(cells)}</tr>')
+                    f'<td>{d["wins"]}</td><td>{d["podiums"]}</td><td>{d["starts"]}</td><td>{d["counted"]}/{len(cfg["rounds"]) - cfg["drops"]}</td>{"".join(cells)}</tr>')
     races = []
     for r in reversed(done):
         rows = "".join(
