@@ -14,7 +14,7 @@ import csv, html, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from score_heat import REPLAY_CSS, replay_button, replay_url  # shared YouTube replay link helpers
+from score_heat import REPLAY_CSS, replay_button, replay_url, upcoming_html  # shared YouTube replay link helpers
 
 
 # ---------------------------------------------------------------- loading results
@@ -247,6 +247,7 @@ tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18p
 {''.join(body) or '<tr><td colspan="30">No races yet. First race: ' + e(rounds[0]['date']) + '</td></tr>'}</table></div>
 <p class="note">Points: {pts}. Bonus +1 each for pole, fastest race lap, and a clean (0x) finish on the lead lap.
 No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops).{extra}</p>
+{upcoming_html(rounds)}
 <h2>Race results</h2>
 {''.join(races)}
 </main></body></html>"""
