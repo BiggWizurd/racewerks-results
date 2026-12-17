@@ -1870,12 +1870,25 @@ class ChatterboxSpeaker(AzureSpeaker):
 
     @staticmethod
     def say_times(text):
-        """Chatterbox reads '1 14 point 3' as one big number; say it as a
-        lap time instead: '1 minute 14 point 3'."""
+        """Lap times in words the way a caller says them ('one thirteen
+        point nine'), so Chatterbox doesn't read them as one big number."""
+        ones = ("zero one two three four five six seven eight nine ten eleven "
+                "twelve thirteen fourteen fifteen sixteen seventeen eighteen "
+                "nineteen").split()
+        tens = {2: "twenty", 3: "thirty", 4: "forty", 5: "fifty"}
+
+        def words(n):
+            if n < 20:
+                return ones[n]
+            return tens[n // 10] + ("" if n % 10 == 0 else "-" + ones[n % 10])
+
+        def lap(m):
+            mins, secs, tenth = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            s = ("oh " + ones[secs]) if secs < 10 else words(secs)
+            return f"{words(mins)} {s} point {ones[tenth]}"
+
         text = re.sub(r"\b(\d+):(\d\d)\.(\d)\d*", r"\1 \2 point \3", text)
-        return re.sub(r"\b(\d) (\d\d) point (\d)\b",
-                      lambda m: f"{m.group(1)} minute{'' if m.group(1) == '1' else 's'}"
-                                f" {m.group(2)} point {m.group(3)}", text)
+        return re.sub(r"\b(\d{1,2}) (\d\d) point (\d)\b", lap, text)
 
     def derek(self, text):
         text = self.say_times(text)
