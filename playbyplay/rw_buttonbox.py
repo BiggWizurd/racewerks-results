@@ -94,6 +94,51 @@ def clock(secs):
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
 
+# ---------------------------------------------------------------- Merlin log
+
+HIGHLIGHTS = os.path.join(HERE, "Highlights")
+MOMENT_RE = re.compile(
+    r"^(?P<tag>CLIP|\*{1,3})?\s*(?P<clock>\d\d:\d\d:\d\d)\s+(?P<where>.*?)\s*"
+    r"session (?P<h>\d+):(?P<m>\d\d):(?P<s>\d\d) #(?P<num>\d+)\s+(?P<text>.*)$")
+
+
+def newest_caster_log():
+    """The most recently written Highlights/<race folder>/Caster log.txt."""
+    best = None
+    try:
+        for name in os.listdir(HIGHLIGHTS):
+            f = os.path.join(HIGHLIGHTS, name, "Caster log.txt")
+            if os.path.isfile(f) and (best is None or
+                                      os.path.getmtime(f) > os.path.getmtime(best)):
+                best = f
+    except OSError:
+        pass
+    return best
+
+
+def read_moments(path, everything=False):
+    """[(session_num, session_secs, lap_text, text, tag)] from a Merlin log."""
+    out = []
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        m = MOMENT_RE.match(line)
+        if not m:
+            continue
+        tag = m.group("tag") or ""
+        if not everything and tag not in ("CLIP", "***"):
+            continue
+        secs = int(m.group("h")) * 3600 + int(m.group("m")) * 60 + int(m.group("s"))
+        where = m.group("where").split("|")[0].strip()
+        if not where.startswith("lap"):
+            where = ""
+        out.append((int(m.group("num")), secs, where, m.group("text").strip(), tag))
+    return out
+
+
 # ---------------------------------------------------------------- iRacing
 
 class Iracing:
@@ -439,7 +484,8 @@ class ButtonBox(tk.Tk):
                          ("Lap + ▶", lambda: self.sim.search(SRCH_NEXT_LAP), 8),
                          ("Back 10s", lambda: self.jump(-10), 9)),
                         (("◀ Incident", lambda: self.sim.search(SRCH_PREV_INCIDENT), 12),
-                         ("Incident ▶", lambda: self.sim.search(SRCH_NEXT_INCIDENT), 12))):
+                         ("Incident ▶", lambda: self.sim.search(SRCH_NEXT_INCIDENT), 12)),
+                        (("★ Merlin moments", self.open_moments, 26),)):
             row = tk.Frame(self, bg=BG)
             row.pack(fill="x", padx=8, pady=(3, 1))
             for text, cmd, w in buttons:
@@ -569,11 +615,96 @@ class ButtonBox(tk.Tk):
         self.sim.jump_to(d.get("ReplaySessionNum", 0),
                          max(0.0, (d.get("ReplaySessionTime") or 0) + secs))
 
+    # ---- Merlin moments
+    def open_moments(self):
+        if getattr(self, "mom_win", None) and self.mom_win.winfo_exists():
+            self.mom_win.lift()
+            self.load_moments()
+            return
+        w = self.mom_win = tk.Toplevel(self)
+        w.title("Merlin moments")
+        w.configure(bg=BG)
+        w.attributes("-topmost", True)
+        geo = self.cfg.get("window", "moments_position", fallback="")
+        w.geometry("560x420" + (geo if re.fullmatch(r"[+-]\d+[+-]\d+", geo) else ""))
+        top = tk.Frame(w, bg=BG)
+        top.pack(fill="x", padx=8, pady=(8, 4))
+        self.mom_title = tk.Label(top, text="", bg=BG, fg=TEXT, anchor="w",
+                                  font=("Segoe UI", 9, "bold"))
+        self.mom_title.pack(side="left", fill="x", expand=True)
+        self.mom_all = tk.BooleanVar(value=False)
+        tk.Checkbutton(top, text="Show everything", variable=self.mom_all,
+                       command=self.load_moments, bg=BG, fg=DIM, selectcolor=PANEL,
+                       activebackground=BG, activeforeground=TEXT,
+                       font=("Segoe UI", 8), bd=0, highlightthickness=0).pack(side="right")
+        self._btn(top, "Reload", self.load_moments, width=7).pack(side="right", padx=4)
+        box = tk.Frame(w, bg=BG)
+        box.pack(fill="both", expand=True, padx=8)
+        sb = tk.Scrollbar(box)
+        sb.pack(side="right", fill="y")
+        self.mom_list = tk.Listbox(box, bg=PANEL, fg=TEXT, selectbackground=ACCENT,
+                                   font=("Segoe UI", 10), activestyle="none", bd=0,
+                                   highlightthickness=0, yscrollcommand=sb.set)
+        self.mom_list.pack(side="left", fill="both", expand=True)
+        sb.configure(command=self.mom_list.yview)
+        self.mom_list.bind("<<ListboxSelect>>", self.jump_to_moment)
+        tk.Label(w, text="Click a moment: the replay jumps there (5 seconds early) "
+                         "on that driver and plays.", bg=BG, fg=DIM,
+                 font=("Segoe UI", 8)).pack(fill="x", padx=8, pady=(4, 8))
+        self.load_moments()
+
+    def load_moments(self):
+        path = newest_caster_log()
+        self.moments = read_moments(path, self.mom_all.get()) if path else []
+        names = {num: (s.get("SessionName") or s.get("SessionType") or f"#{num}").upper()
+                 for num, s in ((x.get("SessionNum"), x) for x in
+                                ((self.data or {}).get("SessionInfo", {}) or {})
+                                .get("Sessions", []))}
+        self.mom_title.configure(
+            text=os.path.basename(os.path.dirname(path)) if path else
+            "No Merlin log found in the Highlights folder yet")
+        self.mom_list.delete(0, "end")
+        for num, secs, where, text, tag in self.moments:
+            star = "🎬" if tag == "CLIP" else "★" if tag == "***" else " "
+            sess = names.get(num, f"#{num}")
+            self.mom_list.insert("end", f"{star} {sess:<8} {clock(secs):>6}  {where:<6} {text}")
+        log(f"moments: {len(self.moments)} from {path}")
+
+    def _car_in(self, text):
+        """Car number of the first driver the text mentions, or None."""
+        best = None
+        low = text.lower()
+        for x in self.drivers:
+            for word in set(x["name"].split()):
+                if len(word) < 2:
+                    continue
+                m = re.search(r"\b" + re.escape(word.lower()) + r"\b", low)
+                if m and (best is None or m.start() < best[0]):
+                    best = (m.start(), x["num"])
+        return best[1] if best else None
+
+    def jump_to_moment(self, _e=None):
+        sel = self.mom_list.curselection()
+        if not sel or sel[0] >= len(self.moments):
+            return
+        num, secs, where, text, tag = self.moments[sel[0]]
+        car = self._car_in(text)
+        self.sent_speed = None
+        self.sim.jump_to(num, max(0, secs - 5))
+        if car is not None:
+            self.focus_mode = None
+            self._switch(car=car)
+        self.after(300, lambda: self._send_speed(1))
+        log(f"moment: session {num} at {secs - 5}s car {car}: {text[:60]}")
+
     def quit_box(self):
         if not self.cfg.has_section("window"):
             self.cfg.add_section("window")
         self.cfg.set("window", "position", f"+{self.winfo_x()}+{self.winfo_y()}")
         self.cfg.set("window", "keep_iracing_in_front", str(self.keep_front.get()))
+        w = getattr(self, "mom_win", None)
+        if w is not None and w.winfo_exists():
+            self.cfg.set("window", "moments_position", f"+{w.winfo_x()}+{w.winfo_y()}")
         try:
             with open(SETTINGS, "w") as f:
                 self.cfg.write(f)
