@@ -271,7 +271,7 @@ td.drop{{color:#A79FB8;text-decoration:line-through}}
 <h2>Championship standings</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Top 5</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th><th>Bonus</th>{head}</tr>
 {''.join(body)}</table></div>
-<p class="note">Same scoring as SimRacerHub. Qualifying {pts('qualify')}. Sprint {pts('sprint')}. Feature {pts('feature')}.
+<p class="note">Qualifying {pts('qualify')}. Sprint {pts('sprint')}. Feature {pts('feature')}.
 Bonuses: sprint +1 most positions gained, +1 for 0 incidents; feature +1 most positions gained, +1 fastest lap, +2 for 0 incidents
 (0-incident bonuses need {cfg.get('clean_finish_pct', 99)}% of the laps and still running). No points for 0 laps.
 Best {keep} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops). Raced = features started; Counted = raced rounds still counting after drops; struck-through scores are dropped. Wins and podiums count the feature. Tied drivers share a position.</p>
