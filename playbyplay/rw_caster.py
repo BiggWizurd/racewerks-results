@@ -1885,7 +1885,7 @@ class ChatterboxSpeaker(AzureSpeaker):
         def lap(m):
             mins, secs, tenth = int(m.group(1)), int(m.group(2)), int(m.group(3))
             s = ("oh " + ones[secs]) if secs < 10 else words(secs)
-            return f"{words(mins)} {s} point {ones[tenth]}"
+            return f"{words(mins)} {s} point {'oh' if tenth == 0 else ones[tenth]}"
 
         text = re.sub(r"\b(\d+):(\d\d)\.(\d)\d*", r"\1 \2 point \3", text)
         return re.sub(r"\b(\d{1,2}) (\d\d) point (\d)\b", lap, text)
