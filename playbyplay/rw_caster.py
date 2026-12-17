@@ -1886,16 +1886,47 @@ class ChatterboxSpeaker(AzureSpeaker):
             print(f"  (Chatterbox voice unavailable: {e}; using the backup voice)")
             return self.backup.audio(text)
 
+    @staticmethod
+    def sentences(text):
+        """Split a call so the first sentence can play while the rest is made."""
+        parts = re.split(r"(?<=[.!?])\s+", text.strip())
+        out = []
+        for p in parts:                    # keep very short bits together
+            if out and len(out[-1]) < 25:
+                out[-1] += " " + p
+            else:
+                out.append(p)
+        return [p for p in out if p]
+
     def speak(self, text):
+        import winsound
+        parts = self.sentences(text) or [text]
         try:
-            data = self.derek(text)
+            data = self.derek(parts[0])
         except Exception as e:
             if self.backup is None:
                 raise
             print(f"  (Chatterbox voice unavailable: {e}; using the backup voice)")
             return self.backup.speak(text)
-        import winsound
-        winsound.PlaySound(data, winsound.SND_MEMORY)
+        for nxt in parts[1:] + [None]:
+            box = {}
+            t = None
+            if nxt is not None:            # make the next sentence while this one plays
+                def make(n=nxt):
+                    try:
+                        box["d"] = self.derek(n)
+                    except Exception as e:
+                        box["e"] = e
+                t = threading.Thread(target=make, daemon=True)
+                t.start()
+            winsound.PlaySound(data, winsound.SND_MEMORY)
+            if t is None:
+                break
+            t.join()
+            if "d" not in box:
+                print(f"  (Chatterbox voice problem: {box.get('e')})")
+                break
+            data = box["d"]
 
 
 def make_speaker(rate=185, hint="", chatterbox=True):
