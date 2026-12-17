@@ -1902,8 +1902,14 @@ class ChatterboxSpeaker(AzureSpeaker):
         text = re.sub(r"(?<![\d.])0?\.(\d)(\d)?\d*\s*(?:s|secs?|seconds?)\b", tenths, text)
         return re.sub(r"\b([1-5]?\d)\.(\d)\d*\b", decimal, text)
 
+    @staticmethod
+    def no_shouting(text):
+        """'GREEN FLAG!' gets spelled out letter by letter by Chatterbox;
+        'Green flag!' is said as words (the '!' keeps the excitement)."""
+        return re.sub(r"\b[A-Z]{3,}\b", lambda m: m.group(0).capitalize(), text)
+
     def derek(self, text):
-        text = self.say_times(text)
+        text = self.no_shouting(self.say_times(text))
         req = urllib.request.Request(
             self.URL + "/speak",
             data=json.dumps({"text": text, "voice": self.voice}).encode(),
