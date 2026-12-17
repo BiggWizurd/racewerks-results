@@ -547,7 +547,9 @@ class Call:
     spoken: str = ""    # how the voice says it, if different from the chat text
 
     def say_text(self):
-        return self.spoken or speech_text(self.text)
+        if self.spoken:
+            return re.sub(r"\bGiovo\b", "Guy-vo", self.spoken)
+        return speech_text(self.text)
 
 
 def say_seconds(m):
@@ -571,6 +573,7 @@ def speech_text(text):
     import re
     text = text.replace(TAG, "").replace("BiggWizurdTV", "Big Wizard TV")
     text = text.replace("BiggWizurd", "Big Wizard")
+    text = re.sub(r"\bGiovo\b", "Guy-vo", text)        # Ron: GUY-vough
     text = re.sub(r"(\d+):(\d\d)\.(\d)\d*", r"\1 \2 point \3", text)   # 1:30.115
     text = re.sub(r"(\d+(?:\.\d+)?)s\b", say_seconds, text)
     text = re.sub(r"\bP(\d+)\b", r"P \1", text)
