@@ -1887,8 +1887,20 @@ class ChatterboxSpeaker(AzureSpeaker):
             s = ("oh " + ones[secs]) if secs < 10 else words(secs)
             return f"{words(mins)} {s} point {'oh' if tenth == 0 else ones[tenth]}"
 
+        def tenths(m):                       # "0.4 seconds" -> "four tenths"
+            t = int(m.group(1))
+            if t == 0:
+                h = max(1, int(m.group(2) or "0"))
+                return f"{ones[h]} hundredth" + ("" if h == 1 else "s")
+            return f"{ones[t]} tenth" + ("" if t == 1 else "s")
+
+        def decimal(m):                      # "1.6" -> "one point six"
+            return f"{words(int(m.group(1)))} point {ones[int(m.group(2))]}"
+
         text = re.sub(r"\b(\d+):(\d\d)\.(\d)\d*", r"\1 \2 point \3", text)
-        return re.sub(r"\b(\d{1,2}) (\d\d) point (\d)\b", lap, text)
+        text = re.sub(r"\b(\d{1,2}) (\d\d) point (\d)\b", lap, text)
+        text = re.sub(r"(?<![\d.])0?\.(\d)(\d)?\d*\s*(?:s|secs?|seconds?)\b", tenths, text)
+        return re.sub(r"\b([1-5]?\d)\.(\d)\d*\b", decimal, text)
 
     def derek(self, text):
         text = self.say_times(text)
