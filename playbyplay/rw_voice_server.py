@@ -22,6 +22,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VOICES = os.path.join(HERE, "voices")
 PORT = 5150
 EXAGGERATION, CFG = 1.1, 0.3       # Ron's pick: E settings ("max hype")
+TEMPERATURE = 0.8                  # lower = steadier takes, fewer glitches
+# Two moods: lines ending in "!" are big moments, the rest are routine.
+MOODS = {"excited": (EXAGGERATION, CFG), "calm": (0.6, 0.5)}
 
 model = None
 conds = {}                          # voice name -> prepared voice
@@ -46,13 +49,19 @@ def load():
         sys.exit(f"No voice samples (.wav) found in {VOICES}")
 
 
-def make_wav(text, voice):
+def make_wav(text, voice, mood=None, ex=None, cfg=None, temp=None):
     import io
     import torch
     with gpu:
         model.conds = conds.get(voice.lower()) or next(iter(conds.values()))
         t0 = time.time()
-        wav = model.generate(text, exaggeration=EXAGGERATION, cfg_weight=CFG)
+        m_ex, m_cfg = MOODS.get(mood or ("excited" if text.rstrip().endswith("!")
+                                          else "calm"), MOODS["excited"])
+        ex = m_ex if ex is None else float(ex)
+        cfg = m_cfg if cfg is None else float(cfg)
+        temp = TEMPERATURE if temp is None else float(temp)
+        wav = model.generate(text, exaggeration=ex, cfg_weight=cfg,
+                             temperature=temp)
         took = time.time() - t0
     pcm = (wav.squeeze().clamp(-1, 1) * 32767).to(torch.int16).cpu().numpy()
     buf = io.BytesIO()
@@ -62,7 +71,7 @@ def make_wav(text, voice):
         w.setframerate(model.sr)
         w.writeframes(pcm.tobytes())
     secs = wav.shape[-1] / model.sr
-    print(f"  {took:4.1f}s to make {secs:4.1f}s  [{voice}] {text[:70]}")
+    print(f"  {took:4.1f}s to make {secs:4.1f}s  [{voice} ex {ex} cfg {cfg}] {text[:60]}")
     return buf.getvalue()
 
 
@@ -78,7 +87,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length", 0))
             req = json.loads(self.rfile.read(n) or b"{}")
-            data = make_wav(req["text"], req.get("voice", "Merlin"))
+            data = make_wav(req["text"], req.get("voice", "Merlin"),
+                            req.get("mood"), req.get("exaggeration"),
+                            req.get("cfg"), req.get("temperature"))
             self._send(200, data, "audio/wav")
         except Exception as e:
             print(f"  (couldn't make that line: {e})")
