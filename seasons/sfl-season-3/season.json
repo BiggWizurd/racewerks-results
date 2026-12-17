@@ -17,6 +17,7 @@
                 "bonus": {"most_gained": 1, "fastest_lap": 1, "clean_finish": 2}}
   },
   "theme": {"ink": "#2B0F4C", "accent": "#F2B705", "accent_text": "#8A6100", "bg": "#F6F3FB", "line": "#E3DCEF"},
+  "stream_time": "8:30 PM ET / 6:30 PM MT",
   "rounds": [
     {"round": 1, "date": "2026-10-28", "track": "Fuji", "layout": "Grand Prix"},
     {"round": 2, "date": "2026-11-04", "track": "Motegi", "layout": "Grand Prix"},
