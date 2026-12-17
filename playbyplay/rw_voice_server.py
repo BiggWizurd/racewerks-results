@@ -1,4 +1,4 @@
-"""Derek voice for Merlin: a small local Chatterbox voice server.
+"""Chatterbox voices for Merlin (Derek) and Arthur (Ryan): a small local voice server.
 
 Runs with the Chatterbox Python (RaceWerksVoiceLab venv), loads the model on
 the GPU once, then makes each call Merlin sends it. Merlin (rw_caster.py)
@@ -8,7 +8,7 @@ Azure voice if it isn't.
     <venv python> rw_voice_server.py
 
 Voices are 10-20 second WAV samples in the "voices" folder next to this
-file. "Merlin.wav" is Merlin's voice (Derek). Only listens on this PC.
+file. "Merlin.wav" = Merlin (Derek), "Arthur.wav" = Arthur (Ryan). Only listens on this PC.
 """
 import json
 import os
@@ -95,8 +95,8 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     load()
     make_wav("Testing.", next(iter(conds)))       # warm up the GPU
-    print(f"\nDerek voice is ON. Leave this window open; Merlin will use it."
-          f"\nClose this window to put Merlin back on his Azure voice.\n")
+    print(f"\nChatterbox voices are ON. Leave this window open; Merlin and Arthur will use them."
+          f"\nClose this window to put them back on their Azure voices.\n")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
 
 

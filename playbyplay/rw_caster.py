@@ -1851,8 +1851,8 @@ class AzureSpeaker:
 
 
 class ChatterboxSpeaker(AzureSpeaker):
-    """Merlin's Derek voice: made on this PC's graphics card by the Chatterbox
-    voice window ("14 - Start Derek voice"). If that window is closed or a
+    """Merlin and Arthur voices: made on this PC's graphics card by the Chatterbox
+    voice window ("14 - Start Chatterbox voices"). If that window is closed or a
     line fails, the call is spoken by the backup voice instead."""
 
     URL = "http://127.0.0.1:5150"
@@ -1883,7 +1883,7 @@ class ChatterboxSpeaker(AzureSpeaker):
         except Exception as e:
             if not hasattr(self.backup, "audio"):
                 raise
-            print(f"  (Derek voice unavailable: {e}; using the backup voice)")
+            print(f"  (Chatterbox voice unavailable: {e}; using the backup voice)")
             return self.backup.audio(text)
 
     def speak(self, text):
@@ -1892,7 +1892,7 @@ class ChatterboxSpeaker(AzureSpeaker):
         except Exception as e:
             if self.backup is None:
                 raise
-            print(f"  (Derek voice unavailable: {e}; using the backup voice)")
+            print(f"  (Chatterbox voice unavailable: {e}; using the backup voice)")
             return self.backup.speak(text)
         import winsound
         winsound.PlaySound(data, winsound.SND_MEMORY)
