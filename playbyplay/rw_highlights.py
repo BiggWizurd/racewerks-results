@@ -187,7 +187,9 @@ def summary(folder_name, path):
     podium = next((l for l in reversed(lines) if "Podium:" in l), "")
     leads = sum(1 for l in lines if "NEW LEADER" in l or "takes P1" in l
                 or "into the lead" in l)
-    wrecks = sum(1 for l in lines if "CONTACT!" in l)
+    wrecks = sum(1 for l in lines if re.search(
+        r"CONTACT!|They've touched|that's a hit|Bump and grind|coming together"
+        r"|trade paint|Big hit|made contact|that hurts|takes a 4x", l))
     names = re.findall(r"P\d ([^|.]+?)(?= \||\.)", podium)
     text = f"Before we go on, let's look back at last time out at {track}."
     if names:

@@ -1449,8 +1449,15 @@ class Caller:
                     continue
                 self.contact_called.add(key)
                 self._watch_aftermath(live, s, {c.idx, partner.idx})
-                calls.append(Call(f"CONTACT! {partner.name} and {c.name} "
-                                  f"tangle, both cars slowed!", 3, "contact"))
+                a, b = partner.name, c.name
+                calls.append(Call(self.pick("contact2", [
+                    f"CONTACT! {a} and {b} tangle, both cars slowed!",
+                    f"They've touched! {a} and {b} come together!",
+                    f"Oh, that's a hit! {a} and {b} make contact!",
+                    f"Bump and grind! {a} and {b} rub fenders and both lose speed!",
+                    f"Here's a coming together! {a} and {b} get tangled up!",
+                    f"Ouch! {a} and {b} trade paint, and both cars slow!",
+                ]), 3, "contact"))
             elif self.now - self.off_t.get(c.idx, -1e9) > 6:   # not just called "off"
                 p = pos + 1
                 calls.append(Call(self.pick("spin", [
@@ -1484,11 +1491,20 @@ class Caller:
                 self.contact_called.add(key)
                 self._watch_aftermath(live, s, set(key))
                 if other:
-                    calls.append(Call(f"CONTACT! 4x for both {other.name} and "
-                                      f"{c.name}!", 3, "contact"))
+                    a, b = other.name, c.name
+                    calls.append(Call(self.pick("contact4", [
+                        f"CONTACT! 4x for both {a} and {b}!",
+                        f"Big hit! {a} and {b} both pick up a 4x!",
+                        f"They've made contact! A 4x each for {a} and {b}.",
+                        f"Oh, that hurts! {a} and {b} collide, 4x apiece!",
+                    ]), 3, "contact"))
                 else:
-                    calls.append(Call(f"CONTACT! {c.name} picks up a 4x "
-                                      f"running P{pos}!", 3, "contact"))
+                    calls.append(Call(self.pick("contact1", [
+                        f"CONTACT! {c.name} picks up a 4x running P{pos}!",
+                        f"That's a hit for {c.name}! A 4x, running P{pos}.",
+                        f"{c.name} has made contact, 4x, from P{pos}!",
+                        f"Ouch! {c.name} takes a 4x in P{pos}!",
+                    ]), 3, "contact"))
             elif s.t - self.slow.get(c.idx, -1e9) > 6:
                 calls.append(Call(f"{c.name} loses it, that's a 2x, "
                                   f"running P{pos}.", 2 if pos <= 10 else 0,
