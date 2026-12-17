@@ -841,6 +841,7 @@ class Caller:
         self.last_incident_call = -1e9
         self.chaos_called = -1e9
         self.contact_4x = []
+        self.pace_map = getattr(self, "pace_map", {})   # track spot -> usual pace
         self.drop_called = {}
         self.last_lead_gap = None
         self.fill_turn = 0
@@ -1416,6 +1417,8 @@ class Caller:
         spectator about other drivers' incidents, so these come from cars
         suddenly slowing on track and from positions lost."""
         calls = []
+        if getattr(self, "pace_track", None) != s.track:
+            self.pace_track, self.pace_map = s.track, {}
         if self.leader_laps < 1:
             for c in live:
                 self.track_hist[c.idx] = [(s.t, c.progress)]
@@ -1435,6 +1438,14 @@ class Caller:
             if span < 1.5 or c.on_pit or s.t - self.last_pit.get(c.idx, -1e9) < 10:
                 continue
             rate = (c.progress - h[0][1]) / span * ref   # 1.0 = normal pace
+            # compare with how fast cars usually go at this spot, so a slow
+            # hairpin isn't taken for a spin
+            b = int((h[0][1] % 1.0) * 100) % 100
+            usual = self.pace_map.get(b)
+            if rate > 0.15:
+                self.pace_map[b] = rate if usual is None else usual * 0.9 + rate * 0.1
+            if usual:
+                rate = rate / max(usual, 0.2)
             if rate < 0.3 and c.idx not in self.slow:
                 self.slow[c.idx] = s.t
                 newly.append((pos, c))
