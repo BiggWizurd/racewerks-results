@@ -1,3 +1,5 @@
 seasons/*/out/
 .discord-webhook*
 __pycache__/
+playbyplay/buttonbox_log.txt*
+playbyplay/buttonbox_settings.ini
