@@ -1,0 +1,32 @@
+{
+  "name": "Fall 26",
+  "series": "Piston Cup",
+  "car": "Caterham 420R",
+  "page_url": "https://results.biggwizurd.com/piston-cup-fall-26/",
+  "iracing_league_id": 10330,
+  "official_points": true,
+  "scoring_name": "Club Racing",
+  "drop_mode": "always",
+  "drops": 2,
+  "points": [25, 21, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+  "bonus": {"pole": 0, "fastest_lap": 0, "clean_lead_lap": 0},
+  "stream_time": "8 PM ET / 6 PM MT",
+  "home_color": "#C8102E",
+  "rounds": [
+    {"round": 1, "date": "2026-09-12", "track": "Hockenheimring", "layout": "Grand Prix", "subsession": 88613895, "youtube": "jjs3lD5FFns"},
+    {"round": 2, "date": "2026-09-19", "track": "MotorLand Aragón", "layout": "Grand Prix", "subsession": 88763761},
+    {"round": 3, "date": "2026-10-03", "track": "Le Mans", "layout": "24 Heures du Mans", "subsession": 89105547},
+    {"round": 4, "date": "2026-10-10", "track": "Phillip Island", "layout": "Full Circuit", "subsession": 89276666},
+    {"round": 5, "date": "2026-10-17", "track": "VIR", "layout": "North Course", "subsession": 89447328},
+    {"round": 6, "date": "2026-10-24", "track": "Detroit", "layout": "Belle Isle", "subsession": 89618574, "youtube": "plIdDxzzx6M"},
+    {"round": 7, "date": "2026-10-31", "track": "Silverstone", "layout": "International", "subsession": 89785984},
+    {"round": 8, "date": "2026-11-07", "track": "Suzuka", "layout": "East", "subsession": 89957432, "youtube": "ws7dQMt5xx8"},
+    {"round": 9, "date": "2026-11-14", "track": "Watkins Glen", "layout": "Boot", "subsession": 90125574, "youtube": "a-W_PIj6E2Y"},
+    {"round": 10, "date": "2026-11-21", "track": "Sonoma", "layout": "Cup Short", "subsession": 90289571, "youtube": "R_q_dKEDoW4"},
+    {"round": 11, "date": "2026-12-05", "track": "Hungaroring", "layout": "Grand Prix", "subsession": 90617467},
+    {"round": 12, "date": "2026-12-12", "track": "Adelaide", "layout": "Street Circuit", "subsession": 90723901},
+    {"round": 13, "date": "2026-12-19", "track": "Paul Ricard", "layout": "East - Full Chicane", "subsession": 90870893, "youtube": "w15VA4hw0GQ"},
+    {"round": 14, "date": "2026-12-26", "track": "Lime Rock", "layout": "Grand Prix", "youtube": "n-ezHcTm3Ic"},
+    {"round": 15, "date": "2027-01-02", "track": "Miami", "layout": "Grand Prix", "finale": true, "youtube": "2_ma01iqCFs"}
+  ]
+}

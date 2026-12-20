@@ -6,7 +6,8 @@ Usage:  python3 score.py seasons/<season-folder>
 Reads   <season>/season.json          (points table, bonuses, drops, rounds)
         <season>/races/round-NN.json  (iRacing subsession result JSON, as returned by
                                        the /data/results/get API or saved from the results page)
-        <season>/races/round-NN.csv   (fallback, typed by hand: pos,driver,start,laps,inc,best_lap,status)
+        <season>/races/round-NN.csv   (fallback, typed by hand: pos,driver,start,laps,inc,best_lap,status[,pts])
+                                       pts = iRacing's own "Champ Pts", used when season.json has "official_points": true
         <season>/penalties.json       (optional: [{"round":3,"driver":"Name","points":-3,"reason":"..."}])
 Writes  <season>/out/standings.json, <season>/out/index.html, <season>/out/discord-round-NN.md
 """
@@ -70,6 +71,7 @@ def load_csv(path):
                 "pos": int(r["pos"]), "start": int(r["start"]) if r.get("start") else None,
                 "laps": int(r["laps"]), "inc": int(r.get("inc") or 0),
                 "best": lap_secs(r.get("best_lap")), "status": r.get("status") or "Running",
+                "official": int(r["pts"]) if (r.get("pts") or "").strip() else None,
             })
     return rows, {}
 
@@ -85,6 +87,11 @@ def score_race(rows, cfg, mult=1):
     timed = [r for r in ran if r["best"]]
     fastest = min(timed, key=lambda r: r["best"]) if timed else None
     pole = next((r for r in ran if r["start"] == 1), None)
+    if cfg.get("official_points"):  # iRacing league scoring: take its Champ Pts as is, no bonuses
+        for r in rows:
+            r["base"] = r["total"] = r.get("official") or 0
+            r["bonuses"], r["penalty"], r["penalty_notes"] = [], 0, []
+        return rows
     for r in rows:
         r["base"] = table[r["pos"] - 1] if r["laps"] > 0 and r["pos"] <= len(table) else 0
         r["bonuses"] = []
@@ -152,6 +159,8 @@ def build(season_dir):
         scores = [d["per_round"].get(rd["round"], 0) for rd in done]
         # drops only start once more rounds are run than are kept; rounds marked no_drop can't be dropped
         n_drop = max(0, len(done) - keep)
+        if cfg.get("drop_mode") == "always":  # iRacing style: always drop the worst N rounds run so far
+            n_drop = min(cfg["drops"], max(0, len(done) - 1))
         d["dropped_rounds"] = drop_rounds(d["per_round"], d["raced"], done, n_drop)
         d["gross"] = sum(scores)
         d["points"] = d["gross"] - sum(d["per_round"].get(n, 0) for n in d["dropped_rounds"])
@@ -225,6 +234,15 @@ def page(cfg, rounds, table):
     extra = "".join(f" <b>Round {r['round']} ({e(r['track'])} {e(r['layout'])}) pays {'double' if r.get('multiplier') == 2 else str(r.get('multiplier')) + 'x'} finishing points (bonuses stay +1){', and can’t be dropped' if r.get('no_drop') else ''}.</b>"
                     for r in rounds if r.get("multiplier", 1) != 1)
     pts = " · ".join(f"{i+1}st {p}" if i == 0 else f"{p}" for i, p in enumerate(cfg["points"]))
+    kept = len(cfg["rounds"]) - cfg["drops"]
+    if cfg.get("official_points"):
+        rules = (f"Points are iRacing's official league points ({cfg.get('scoring_name', 'Club Racing')}): {pts}, no bonus points. "
+                 f"Each driver's worst {cfg['drops']} rounds are dropped, as in iRacing's season standings. "
+                 "Raced = races started; Counted = raced rounds still counting after drops; struck-through scores are dropped.")
+    else:
+        rules = (f"Points: {pts}. Bonus +1 each for pole, fastest race lap, and a clean (0x) finish on the lead lap. "
+                 f"No points for 0 laps completed. Best {kept} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops). "
+                 "Raced = races started; Counted = raced rounds still counting after drops; struck-through scores are dropped.")
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(cfg['series'])} · {e(cfg['name'])} standings</title>
@@ -253,8 +271,7 @@ td.drop{{color:#9AA3B5;text-decoration:line-through}}
 <h2>Championship standings</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th>{head}</tr>
 {''.join(body) or '<tr><td colspan="30">No races yet. First race: ' + e(rounds[0]['date']) + '</td></tr>'}</table></div>
-<p class="note">Points: {pts}. Bonus +1 each for pole, fastest race lap, and a clean (0x) finish on the lead lap.
-No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops). Raced = races started; Counted = raced rounds still counting after drops; struck-through scores are dropped.{extra}</p>
+<p class="note">{rules}{extra}</p>
 {upcoming_html(rounds)}
 <h2>Race results</h2>
 {''.join(races)}
