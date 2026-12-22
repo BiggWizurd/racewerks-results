@@ -58,8 +58,9 @@ button:hover{background:#C44A00}button:disabled{opacity:.6;cursor:default}
 </main>
 <script>
 // Answers go to a private Google Form, never to this (public) repository.
-const FORM = "";                 // the form's .../formResponse address
-const ENTRY = {name: "", home: "", track: "", car: "", since: "", fun: ""};   // "entry.123..."
+const FORM = "https://docs.google.com/forms/d/e/1FAIpQLSfcJEpWTmNTHkb9AN-ymOKzirdab_5r_CsY0R463l_CptwlLA/formResponse";
+const ENTRY = {name: "entry.1890055883", home: "entry.418545448", track: "entry.199699387",
+               car: "entry.565241125", since: "entry.795709729", fun: "entry.918839435"};
 
 const form = document.getElementById("bio"), msg = document.getElementById("msg"),
       done = document.getElementById("done"), button = form.querySelector("button");
@@ -82,7 +83,6 @@ form.onsubmit = async e => {
   }
   if (!tidy(form.elements.name.value)) { msg.textContent = "Please add your name as it shows in iRacing."; return; }
   if (!facts) { msg.textContent = "Add at least one thing about yourself, so Arthur has something to say."; return; }
-  if (!FORM) { msg.textContent = "This page isn't taking answers yet. Please check back soon."; return; }
   button.disabled = true; button.textContent = "Sending…";
   try {
     await fetch(FORM, {method: "POST", mode: "no-cors", body});
