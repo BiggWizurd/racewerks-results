@@ -26,3 +26,7 @@ Rounds without one show no button. The home page "Next races" box (tools/home_up
 ## Live play-by-play
 
 `playbyplay/` calls a live iRacing race in YouTube chat and out loud. See `playbyplay/SETUP.md`.
+
+## Racer bios
+`racer-bios/index.html` is an unlisted form (not linked from the site, marked noindex) where drivers give Arthur, the AI
+co-commentator, facts to use on stream. Answers never go in this repository, which is public.
