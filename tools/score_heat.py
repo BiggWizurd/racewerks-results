@@ -187,13 +187,17 @@ def replay_url(rd):
 
 REPLAY_CSS = ("a.replay{display:inline-flex;align-items:center;gap:6px;margin-left:10px;padding:3px 10px 3px 5px;border-radius:999px;"
               "background:#FF0000;color:#fff;text-decoration:none;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.08em;vertical-align:middle}"
-              "a.replay:hover{background:#c00}.soon{color:#7a7f87;font-weight:400;font-size:13px}table.up td.rk{font-size:inherit}a.replay svg{width:20px;height:14px}")
+              "a.replay:hover{background:#c00}.soon{color:#7a7f87;font-weight:400;font-size:13px}table.up td.rk{font-size:inherit}a.replay svg{width:20px;height:14px}"
+              ".tagline{display:inline-block;margin-left:10px;font:700 16px 'Barlow Condensed',sans-serif;letter-spacing:.04em;text-transform:none;vertical-align:middle}")
 REPLAY_ICON = '<svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#fff"/><path d="M11 5.5v9l8-4.5z" fill="#FF0000"/></svg>'
 
 
 def replay_button(rd):
     u = replay_url(rd)
-    return (f'<a class="replay" href="{html.escape(u)}" target="_blank" rel="noopener">{REPLAY_ICON}WATCH THE REPLAY</a>' if u else "")
+    if not u:
+        return ""
+    tag = f'<span class="tagline">{html.escape(rd["tagline"])}</span>' if rd.get("tagline") else ""
+    return f'<a class="replay" href="{html.escape(u)}" target="_blank" rel="noopener">{REPLAY_ICON}WATCH THE REPLAY</a>{tag}'
 
 
 def upcoming_html(rounds):
