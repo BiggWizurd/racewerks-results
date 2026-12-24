@@ -111,12 +111,18 @@ def build(sd):
         res = sorted(drivers.values(), key=lambda d: d["feature_pos"])
         rounds.append({**rd, "results": res, "subsession_id": meta.get("subsession_id")})
 
-    # standings
     done = [r for r in rounds if r["results"]]
+    st = standings(cfg, done)
+    add_moves(st, standings(cfg, done[:-1]))
+    return cfg, rounds, st
+
+
+def standings(cfg, done):
+    """Championship table after the given scored rounds."""
     table = {}
     for rd in done:
         for r in rd["results"]:
-            t = table.setdefault(r["cust_id"], {"driver": r["driver"], "per_round": {}, "finishes": [], "bonus": 0, "raced": set()})
+            t = table.setdefault(r["cust_id"], {"key": r["cust_id"], "driver": r["driver"], "per_round": {}, "finishes": [], "bonus": 0, "raced": set()})
             t["per_round"][rd["round"]] = r["total"]
             t["bonus"] += r["bonus_pts"]
             f = r["s"].get("feature")
@@ -140,7 +146,35 @@ def build(sd):
     for t in st:
         t["rank"] = 1 + sum(1 for o in st if o["points"] > t["points"])  # ties share a position, like SimRacerHub
         t["gap"] = st[0]["points"] - t["points"]
-    return cfg, rounds, st
+    return st
+
+
+def add_moves(table, before):
+    """Set each driver's "move": places gained (+) or lost (-) since the previous round; None if not in the standings then."""
+    old = {t["key"]: t["rank"] for t in before}
+    for t in table:
+        t["move"] = old[t["key"]] - t["rank"] if t["key"] in old else None
+
+
+MOVE_CSS = (".mv{display:inline-block;width:30px;margin-left:5px;text-align:left;font:700 12px Inter,sans-serif;white-space:nowrap}"
+            ".mv.up{color:#1259C3}.mv.dn{color:#C8102E}.mv.eq{color:#12803A}.note .mv{width:auto;margin-left:0}")
+MOVE_NOTE = ('<p class="note">Since the previous round: <span class="mv up">&#9650;</span> places gained · '
+             '<span class="mv dn">&#9660;</span> places lost · <span class="mv eq">&#9644;</span> no change.</p>')
+
+
+def move_html(m):
+    """Small position-change marker shown next to the championship position."""
+    if m is None:
+        return '<span class="mv"></span>'  # keeps the positions lined up
+    if m == 0:
+        return '<span class="mv eq" role="img" aria-label="No change" title="No change since the previous round">&#9644;</span>'
+    cls, arrow, word = ("up", "&#9650;", "Up") if m > 0 else ("dn", "&#9660;", "Down")
+    text = f"{word} {abs(m)} since the previous round"
+    return f'<span class="mv {cls}" role="img" aria-label="{text}" title="{text}">{arrow}{abs(m)}</span>'
+
+
+def move_note(table):
+    return MOVE_NOTE if any(t["move"] is not None for t in table) else ""
 
 
 def replay_url(rd):
@@ -213,7 +247,7 @@ def page(cfg, rounds, st):
     for t in st:
         dcls = lambda r: ' class="drop" title="Dropped"' if r["round"] in t["dropped_rounds"] and r["round"] in t["per_round"] else ""
         cells = "".join(f"<td{dcls(r)}>{'' if r['results'] is None else t['per_round'].get(r['round'], '·')}</td>" for r in rounds)
-        body.append(f'<tr><td class="rk">{t["rank"]}</td><td class="dr">{e(t["driver"])}</td><td class="pt">{t["points"]}</td>'
+        body.append(f'<tr><td class="rk">{t["rank"]}{move_html(t["move"])}</td><td class="dr">{e(t["driver"])}</td><td class="pt">{t["points"]}</td>'
                     f'<td>{t["gap"] or ""}</td><td>{t["wins"]}</td><td>{t["podiums"]}</td><td>{t["top5"]}</td><td>{t["starts"]}</td><td>{t["counted"]}/{len(cfg["rounds"]) - cfg["drops"]}</td>'
                     f'<td>{t["bonus"]}</td>{cells}</tr>')
     races = []
@@ -264,13 +298,14 @@ td.bn{{text-align:left;font-size:13px;color:#5b5370;white-space:normal;min-width
 td.drop{{color:#A79FB8;text-decoration:line-through}}
 .note{{color:#5b5370;font-size:13px;margin-top:8px}}
 .home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:{T['ink']}}}
-{REPLAY_CSS}
+{REPLAY_CSS}{MOVE_CSS}
 </style></head><body>
 <header><div><div><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1>{nxt_html}</div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
 <main>
 <h2>Championship standings</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Top 5</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th><th>Bonus</th>{head}</tr>
 {''.join(body)}</table></div>
+{move_note(st)}
 <p class="note">Qualifying {pts('qualify')}. Sprint {pts('sprint')}. Feature {pts('feature')}.
 Bonuses: sprint +1 most positions gained, +1 for 0 incidents; feature +1 most positions gained, +1 fastest lap, +2 for 0 incidents
 (0-incident bonuses need {cfg.get('clean_finish_pct', 99)}% of the laps and still running). No points for 0 laps.
