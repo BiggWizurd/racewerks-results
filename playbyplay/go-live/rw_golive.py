@@ -223,7 +223,7 @@ class Places:
         if kind != "ffmpeg_source":
             raise Problem(f"'{self.intro}' isn't a Media Source")
         inputs = [i["inputName"] for i in cl.get_input_list().inputs]
-        self.mute = [n.strip() for n in cfg["mute"].split(",") if n.strip()]
+        self.mute = mute_names(cfg)
         for name in self.mute:
             if name not in inputs:
                 raise Problem(f"no '{name}' in OBS's audio mixer")
@@ -270,6 +270,10 @@ def start_stream(cl):
 
 
 # ---------------------------------------------------- the PC's sound
+
+def mute_names(cfg):
+    return [n.strip() for n in cfg["mute"].split(",") if n.strip()]
+
 
 def unmute_left():
     """Turn back on what golive_muted.txt says we muted. True when done."""
@@ -515,9 +519,14 @@ class GoLive:
 
     def holding(self):
         """True while the casters keep quiet: from when it's turned on until
-        the intro is nearly over. If it can't go live, they carry on as usual."""
+        the intro is nearly over, and from the ending clip on. If it can't go
+        live, they carry on as usual."""
+        if self.state in ("ending", "over"):
+            return True
         if self.running():
             return not self.nearly_over
+        if self.state == "idle":     # just turned on, not looked at yet
+            return not self.sim and turned_on()
         return self.state in ("ready", "countdown")
 
     def opening(self):
@@ -530,7 +539,7 @@ class GoLive:
 
     def running(self):
         """True while it's at work: Merlin's highlights wait."""
-        return self.state in ("standby", "starting", "intro")
+        return self.state in ("standby", "starting", "intro", "ending")
 
     def update(self, s):
         if self.sim:
@@ -594,7 +603,27 @@ class GoLive:
             self.thread.start()
 
     def end_show(self):
-        """The ending clip, then stop streaming, whatever happens to the clip."""
+        """The casters finish what they're saying, the ending clip with the
+        PC's sound off, then stop streaming, whatever happens to the clip."""
+        end = time.monotonic() + 45      # nothing new is made: holding()
+        quiet = 0
+        while quiet < 5 and time.monotonic() < end:     # a second of silence
+            talking = self.busy() or (self.voice and self.voice.busy())
+            quiet = 0 if talking else quiet + 1
+            time.sleep(0.2)
+        try:
+            mute = Mute(connect(), mute_names(self.cfg), 180)
+            mute.__enter__()
+        except Exception as e:           # it can still end, just less nicely
+            print(f"Go live: the sound stayed on ({type(e).__name__})")
+            mute = None
+        try:
+            self._end_show()
+        finally:
+            if mute:
+                mute.__exit__()
+
+    def _end_show(self):
         clip, scene = self.cfg["ending"], None
         try:
             cl = connect()
