@@ -14,7 +14,8 @@ import csv, html, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from score_heat import REPLAY_CSS, replay_button, replay_url, upcoming_html  # shared YouTube replay link helpers
+from score_heat import (MOVE_CSS, REPLAY_CSS, add_moves, move_html, move_note, replay_button, replay_url,
+                        upcoming_html)  # shared page helpers
 
 
 # ---------------------------------------------------------------- loading results
@@ -135,13 +136,19 @@ def build(season_dir):
                         r["total"] += p["points"]
         rounds.append({**rd, "results": rows, "meta": meta})
 
-    # standings
-    drivers = {}
     done = [r for r in rounds if r["results"]]
+    table = standings(cfg, done)
+    add_moves(table, standings(cfg, done[:-1]))
+    return cfg, rounds, table
+
+
+def standings(cfg, done):
+    """Championship table after the given scored rounds."""
+    drivers = {}
     for rd in done:
         for r in rd["results"]:
             key = r["cust_id"] or r["driver"]
-            d = drivers.setdefault(key, {"driver": r["driver"], "per_round": {}, "finishes": [], "raced": set()})
+            d = drivers.setdefault(key, {"key": key, "driver": r["driver"], "per_round": {}, "finishes": [], "raced": set()})
             d["driver"] = r["driver"]  # latest spelling
             d["per_round"][rd["round"]] = r["total"]
             if r["laps"] > 0:
@@ -165,7 +172,7 @@ def build(season_dir):
     for i, d in enumerate(table):
         d["rank"] = i + 1
         d["gap"] = table[0]["points"] - d["points"]
-    return cfg, rounds, table
+    return table
 
 
 # ---------------------------------------------------------------- outputs
@@ -207,7 +214,7 @@ def page(cfg, rounds, table):
             v = d["per_round"].get(r["round"])
             cls = ' class="drop" title="Dropped"' if r["round"] in d["dropped_rounds"] and v is not None else ""
             cells.append(f"<td{cls}>{'' if r['results'] is None else (v if v is not None else '·')}</td>")
-        body.append(f'<tr><td class="rk">{d["rank"]}</td><td class="dr">{e(d["driver"])}</td>'
+        body.append(f'<tr><td class="rk">{d["rank"]}{move_html(d["move"])}</td><td class="dr">{e(d["driver"])}</td>'
                     f'<td class="pt">{d["points"]}</td><td>{d["gap"] or ""}</td>'
                     f'<td>{d["wins"]}</td><td>{d["podiums"]}</td><td>{d["starts"]}</td><td>{d["counted"]}/{len(cfg["rounds"]) - cfg["drops"]}</td>{"".join(cells)}</tr>')
     races = []
@@ -246,13 +253,14 @@ tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18p
 td.drop{{color:#9AA3B5;text-decoration:line-through}}
 .note{{color:#4B5875;font-size:13px;margin-top:8px}}
 .home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:#012169}}
-{REPLAY_CSS}
+{REPLAY_CSS}{MOVE_CSS}
 </style></head><body>
 <header><div><div><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1></div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
 <main>
 <h2>Championship standings</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th>{head}</tr>
 {''.join(body) or '<tr><td colspan="30">No races yet. First race: ' + e(rounds[0]['date']) + '</td></tr>'}</table></div>
+{move_note(table)}
 <p class="note">Points: {pts}. Bonus +1 each for pole, fastest race lap, and a clean (0x) finish on the lead lap.
 No points for 0 laps completed. Best {len(cfg['rounds']) - cfg['drops']} of {len(cfg['rounds'])} rounds count ({cfg['drops']} drops). Raced = races started; Counted = raced rounds still counting after drops; struck-through scores are dropped.{extra}</p>
 {upcoming_html(rounds)}
