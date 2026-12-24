@@ -1,6 +1,8 @@
 """Opens everything for a race night, in the right order, skipping whatever is
-already open: OBS, RaceLab, iRacing, the voices (14), the button box (7), and
-last the caster (13) without a stream link.
+already open: OBS, RaceLab, Trading Paints, iRacing, the voices (14), the button
+box (7), and last the caster (13) without a stream link. Then it clears the
+view: RaceLab's and Trading Paints' own windows go to the taskbar, and the two
+black windows go to the right screen, off OBS and off the screen viewers see.
 
 It never goes live and never turns AUTO GO LIVE on: that stays Ron's button.
 What's left by hand: pick tonight's stream in OBS (Manage Broadcast), join the
@@ -23,7 +25,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OBS = r"G:\obs-studio\bin\64bit\obs64.exe"
 RACELAB = os.path.join(os.environ.get("LOCALAPPDATA", ""),
                        "racelabapps", "RacelabApps.exe")
+PAINTS = r"C:\Program Files (x86)\Rhinode LLC\Trading Paints\Trading Paints.exe"
 IRACING = r"G:\iRacing\ui\iRacingUI.exe"
+MINIMIZE = ("Racelab", "Trading Paints")    # exact titles
+PLACES = {"RaceWerks Merlin": (2580, 365),   # on the right screen
+          "Chatterbox voices for Merlin and Arthur": (2580, 870)}
 NEW_WINDOW = 0x00000010                     # its own black window
 
 
@@ -33,8 +39,8 @@ def open_programs():
     return {row[0].lower() for row in csv.reader(io.StringIO(out)) if row}
 
 
-def titles():
-    """Titles of the open windows."""
+def windows():
+    """(handle, title) of the open windows."""
     import ctypes
     from ctypes import wintypes
     found = []
@@ -44,11 +50,34 @@ def titles():
     def each(hwnd, _):
         text = ctypes.create_unicode_buffer(300)
         user32.GetWindowTextW(hwnd, text, 300)
-        if text.value:
-            found.append(text.value)
+        if text.value and user32.IsWindowVisible(hwnd):
+            found.append((hwnd, text.value))
         return True
     user32.EnumWindows(each, 0)
     return found
+
+
+def titles():
+    return [title for _, title in windows()]
+
+
+def tidy():
+    """Clear the view. RaceLab's overlays are windows of their own, with other
+    titles, and stay where they are."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [ctypes.c_uint]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+    user32.MonitorFromPoint.restype = wintypes.HMONITOR
+    for hwnd, title in windows():
+        if title in MINIMIZE:
+            user32.ShowWindow(hwnd, 7)      # to the taskbar, no focus change
+        for name, (x, y) in PLACES.items():
+            # only if that screen is there (0 = no screen at that spot)
+            if name in title and user32.MonitorFromPoint(wintypes.POINT(x, y), 0):
+                user32.SetWindowPos(hwnd, None, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)
 
 
 def wait(what, ready, seconds):
@@ -88,6 +117,7 @@ def main():
 
     program("OBS", OBS, "--profile", "Racing", "--collection", "Racing")
     program("RaceLab", RACELAB)
+    program("Trading Paints", PAINTS)        # before iRacing joins a session
     program("iRacing", IRACING)
 
     if voices_window() is not None:
@@ -116,12 +146,16 @@ def main():
     caster = any("RaceWerks Merlin" in n for n in names)
     if caster or look:
         print("Caster (13): " + ("already open" if caster else "not open"))
+        if not look:
+            tidy()
         return
     ok = wait("OBS", obs_ready, 90) and ok
     ok = wait("The voices window", lambda: voices_window() is not None, 240) and ok
     print("Caster (13): opening")
     subprocess.Popen(["cmd", "/k", "py", "rw_booth.py", "--voice"], cwd=HERE,
                      creationflags=NEW_WINDOW)
+    time.sleep(5)                            # its window needs a moment
+    tidy()
     print("\n" + ("Everything is open." if ok else "Not everything opened, see above."))
     print("Still to do: pick the stream in OBS, join the race, AUTO GO LIVE on.")
 
