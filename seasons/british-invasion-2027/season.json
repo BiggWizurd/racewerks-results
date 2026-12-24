@@ -18,7 +18,7 @@
   "rounds": [
     {"round": 1, "date": "2027-01-30", "track": "Laguna Seca", "layout": "Full Course", "youtube": "eFRAON0YVFg"},
     {"round": 2, "date": "2027-02-06", "track": "Summit Point", "layout": "Summit Point Raceway", "youtube": "WOYpXgVXZhk"},
-    {"round": 3, "date": "2027-02-13", "track": "Road Atlanta", "layout": "Club"},
+    {"round": 3, "date": "2027-02-13", "track": "Road Atlanta", "layout": "Club", "youtube": "fg2vrc06ozQ"},
     {"round": 4, "date": "2027-02-20", "track": "VIR", "layout": "North Course"},
     {"round": 5, "date": "2027-02-27", "track": "Sebring", "layout": "Club"},
     {"round": 6, "date": "2027-03-06", "track": "Road America", "layout": "Short East"},

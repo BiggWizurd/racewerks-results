@@ -31,8 +31,8 @@
     {"round": 10, "date": "2026-12-30", "track": "Nürburgring", "layout": "Grand Prix", "youtube": "ssfK2Buiy_g"},
     {"round": 11, "date": "2027-01-07", "track": "Mugello", "layout": "Grand Prix", "youtube": "VzRRx_yzTu0"},
     {"round": 12, "date": "2027-01-14", "track": "Road Atlanta", "layout": "Full Course", "youtube": "zbki0vKeJ4w"},
-    {"round": 13, "date": "2027-01-21", "track": "Okayama", "layout": "Full Course"},
-    {"round": 14, "date": "2027-01-28", "track": "St. Petersburg", "layout": "Grand Prix"},
+    {"round": 13, "date": "2027-01-21", "track": "Okayama", "layout": "Full Course", "youtube": "T37X-Hssb10"},
+    {"round": 14, "date": "2027-01-28", "track": "St. Petersburg", "layout": "Grand Prix", "youtube": "aGtu2z7uPJg"},
     {"round": 15, "date": "2027-02-04", "track": "Silverstone", "layout": "Grand Prix"},
     {"round": 16, "date": "2027-02-11", "track": "Barcelona", "layout": "Grand Prix", "finale": true}
   ]
