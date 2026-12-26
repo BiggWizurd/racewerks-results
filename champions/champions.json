@@ -2,6 +2,7 @@
  "leagues": [
   {
    "id": "racewerks",
+   "logo": "league-racewerks.png",
    "name": "RaceWerks",
    "color": "#FF6A13",
    "series": [
@@ -72,8 +73,9 @@
   },
   {
    "id": "east-2-west",
+   "logo": "league-e2w.png",
    "name": "East 2 West Racing",
-   "color": "#1F6FB2",
+   "color": "#C8202B",
    "series": [
     {
      "series": "GT3 Challenge",
@@ -143,8 +145,9 @@
   },
   {
    "id": "last-man-standing",
+   "logo": "league-lms.png",
    "name": "Last Man Standing Motorsports",
-   "color": "#A61C28",
+   "color": "#2F4FC4",
    "series": [
     {
      "series": "GT3 Challenge",

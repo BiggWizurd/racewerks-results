@@ -31,7 +31,7 @@ def row(s):
 leagues = json.loads((root / "champions/champions.json").read_text())["leagues"]
 nav = "".join(f'<a href="#{g["id"]}" style="--c:{g["color"]}">{e(g["name"])}</a>' for g in leagues)
 body = "".join(
-    f'<section id="{g["id"]}" style="--c:{g["color"]}"><h2>{e(g["name"])}</h2><div class="grid">'
+    f'<section id="{g["id"]}" style="--c:{g["color"]}"><h2><img src="../assets/{g["logo"]}" alt="">{e(g["name"])}</h2><div class="grid">'
     + "".join(f'<div class="card"><h3>{e(s["series"])}</h3><ul>{"".join(map(row, s["seasons"]))}</ul></div>'
               for s in g["series"])
     + "</div></section>" for g in leagues)
@@ -50,7 +50,8 @@ a.back{{color:#fff;font:700 16px 'Barlow Condensed',sans-serif;letter-spacing:.0
 nav{{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}}
 nav a{{background:#fff;border:1px solid #CDD2D9;border-bottom:4px solid var(--c);border-radius:8px;padding:9px 16px;color:#1B1F24;text-decoration:none;font:700 18px 'Barlow Condensed',sans-serif;text-transform:uppercase}}
 section{{padding-top:22px}}
-section h2{{background:#1B1F24;color:#fff;border-left:12px solid var(--c);border-radius:8px;padding:12px 18px;font:800 30px 'Barlow Condensed',sans-serif;letter-spacing:.04em;margin:0 0 14px}}
+section h2{{display:flex;align-items:center;gap:18px;background:#1B1F24;color:#fff;border-left:12px solid var(--c);border-radius:8px;padding:10px 18px;font:800 32px 'Barlow Condensed',sans-serif;letter-spacing:.04em;margin:0 0 14px}}
+section h2 img{{height:84px;width:auto;border-radius:8px;flex:none}}
 .grid{{columns:2;column-gap:16px}}
 .card{{break-inside:avoid;background:#fff;border:1px solid #CDD2D9;border-radius:8px;margin:0 0 16px;overflow:hidden}}
 .card h3{{margin:0;padding:12px 18px 10px;font:800 22px 'Barlow Condensed',sans-serif;text-transform:uppercase;border-bottom:3px solid var(--c)}}
@@ -59,10 +60,10 @@ section h2{{background:#1B1F24;color:#fff;border-left:12px solid var(--c);border
 .card li:first-child{{border-top:0}}
 .s{{min-width:0}}.s b{{display:block;font-size:15px;font-weight:600}}.s span,.note{{display:block;color:#5A626C;font-size:13px;margin-top:2px}}
 .w{{text-align:right;flex:0 0 46%}}.w strong{{font:800 21px/1.1 'Barlow Condensed',sans-serif}}
-@media(max-width:760px){{.grid{{columns:1}}section h2{{font-size:25px}}.card li{{padding:10px 14px}}}}
+@media(max-width:760px){{.grid{{columns:1}}section h2{{font-size:23px;line-height:1.1;gap:12px;padding:10px 12px}}section h2 img{{height:58px}}.card li{{padding:10px 14px}}}}
 </style></head>
 <body><header><div class="slash" style="right:40px;opacity:.9"></div><div class="slash" style="right:96px;opacity:.6"></div><div class="slash" style="right:152px;opacity:.35"></div>
-<div class="in"><img src="../assets/rw-wing-logo.png" alt="RaceWerks Sim Racing League"><div><div class="kick">RACEWERKS · EAST 2 WEST · LMS</div><h1>Champions</h1><a class="back" href="../">‹ Results &amp; standings</a></div></div></header>
+<div class="in"><img src="../assets/rw-wing-logo.png" alt="RaceWerks Sim Racing League"><div><div class="kick">RACEWERKS · EAST 2 WEST · LMS</div><h1>Champions</h1><a class="back" href="../">Results &amp; standings</a></div></div></header>
 <main><nav aria-label="Leagues">{nav}</nav>
 {body}
 </main></body></html>
