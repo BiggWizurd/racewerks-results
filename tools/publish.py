@@ -14,6 +14,7 @@ for sd in sorted((root / "seasons").iterdir()):
         shutil.copy(sd / "out/index.html", root / sd.name / "index.html")
 
 subprocess.run([sys.executable, str(root / "tools/home_upcoming.py")], check=True)
+subprocess.run([sys.executable, str(root / "tools/champions.py")], check=True)
 
 for f in sys.argv[1:]:
     m = re.match(r"seasons/([^/]+)/races/round-(\d+)\.(json|csv)$", f)

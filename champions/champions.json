@@ -1,0 +1,270 @@
+{
+ "leagues": [
+  {
+   "id": "racewerks",
+   "name": "RaceWerks",
+   "color": "#FF6A13",
+   "series": [
+    {
+     "series": "Piston Cup",
+     "seasons": [
+      { "season": "Summer 2026", "champion": "Alex Bishop", "start": "2026-04", "end": "2026-08", "car": "Mixed cars" },
+      { "season": "Season 26", "champion": "Alex Bishop", "start": "2026-01", "end": "2026-04", "car": "GR86, GT4 and Porsche Cup" },
+      { "season": "GT Challenge", "champion": [ "Alex Bishop", "Ron Giovo" ], "start": "2025-11", "end": "2025-12", "car": "GT cars", "note": "Tied on points" },
+      { "season": "2025 Season 3", "champion": "Matty Parker", "start": "2025-06", "end": "2025-10", "car": "Mixed cars" },
+      { "season": "Mustang 500", "champion": "Matty Parker", "start": "2025-03", "end": "2025-06", "car": "Ford Mustang FR500S" },
+      { "season": "BMW M2", "champion": "Matty Parker", "start": "2024-12", "end": "2025-03", "car": "BMW M2 CS Racing" },
+      { "season": "2024 Season 4", "champion": "David Tamira", "start": "2024-09", "end": "2024-12", "car": "Radical SR10" },
+      { "season": "2024 Season 3", "champion": "TJ Ahlman", "start": "2024-06", "end": "2024-08", "car": "Mazda MX-5 Cup" }
+     ]
+    },
+    {
+     "series": "Open Wheel",
+     "seasons": [
+      { "season": "F3 Championship", "champion": "Vincent Tramontana", "start": "2026-07", "end": "2026-09", "car": "Dallara F3" },
+      { "season": "F4 Challenge", "champion": "Vincent Tramontana", "start": "2026-02", "end": "2026-06", "car": "FIA F4" },
+      { "season": "Indy NXT", "champion": "Guillermo Paret", "start": "2025-10", "end": "2026-01", "car": "Dallara IL-15" },
+      { "season": "IndyCar Season 2", "champion": [ "TJ Ahlman", "Ron Giovo" ], "start": "2025-04", "end": "2025-07", "car": "Dallara IR-18", "note": "Tied on points" },
+      { "season": "IndyCar Season 1", "champion": "Ron Giovo", "start": "2024-11", "end": "2025-03", "car": "Dallara IR-18" },
+      { "season": "SFL Season 2", "champion": "Vincent Tramontana", "start": "2024-08", "end": "2024-11", "car": "Super Formula Lights" },
+      { "season": "SFL Season 1", "champion": "Vincent Tramontana", "start": "2024-06", "end": "2024-07", "car": "Super Formula Lights" }
+     ]
+    },
+    {
+     "series": "GT3",
+     "seasons": [
+      { "season": "Friday Night GT3 2026", "champion": "Doug Wright", "start": "2026-03", "end": "2026-07", "car": "GT3" },
+      { "season": "Sunday Night GT3 Season 2", "champion": "Michael Mooney", "start": "2025-03", "end": "2025-06", "car": "GT3" },
+      { "season": "Sunday Night GT3 Season 1", "champion": "Shane Winemiller", "start": "2024-12", "end": "2025-03", "car": "GT3" },
+      { "season": "Friday Night GT3 2024", "champion": "TJ Ahlman", "start": "2024-09", "end": "2024-12", "car": "GT3" }
+     ]
+    },
+    {
+     "series": "Endurance",
+     "seasons": [
+      { "season": "2-Driver Team Season 2", "champion": "Ron Giovo", "start": "2024-12", "end": "2025-02", "note": "Team title: Group 66 Motorsports" },
+      { "season": "GT3 Endurance", "champion": "Ron Giovo", "start": "2024-06", "end": "2024-11", "car": "GT3", "note": "Team title: BWR Endurance" }
+     ]
+    },
+    {
+     "series": "Sports Cars",
+     "seasons": [
+      { "season": "Riley Daytona Prototype", "champion": "Alex Bishop", "start": "2025-09", "end": "2025-11", "car": "Riley MkXX" },
+      { "season": "GT4 Pilot Series", "champion": "Alex Bishop", "start": "2025-03", "end": "2025-09", "car": "GT4" },
+      { "season": "RW GTP", "champion": "TJ Ahlman", "start": "2025-03", "end": "2025-06", "car": "GTP" }
+     ]
+    },
+    {
+     "series": "Classic Formula",
+     "seasons": [
+      { "season": "Williams 2025", "champion": "Vincent Tramontana", "start": "2025-08", "end": "2025-09", "car": "Williams FW31" },
+      { "season": "Iconic Road", "champion": "Vincent Tramontana", "start": "2024-11", "end": "2025-02", "car": "Lotus 49" }
+     ]
+    },
+    {
+     "series": "Oval",
+     "seasons": [
+      { "season": "Craftsman Truck Series", "champion": "Matty Parker", "start": "2025-08", "end": "2025-09", "car": "NASCAR Truck" },
+      { "season": "Monday Madness Oval Series", "champion": "Jeffrey Bradway", "start": "2024-08", "end": "2024-11", "car": "SK Modified" }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "east-2-west",
+   "name": "East 2 West Racing",
+   "color": "#1F6FB2",
+   "series": [
+    {
+     "series": "GT3 Challenge",
+     "seasons": [
+      { "season": "Season 9 · GTD Pro", "champion": "Kevin Desnoyers", "start": "2024-01", "end": "2024-03", "car": "GT3" },
+      { "season": "Season 9 · GTD", "champion": "Ricky Renner", "start": "2024-01", "end": "2024-03", "car": "GT3" },
+      { "season": "Season 8", "champion": "Robert Rattray", "start": "2023-10", "end": "2023-12", "car": "GT3" },
+      { "season": "Season 7.7 Multi-Class · GTP", "champion": "G.E. Prochnow", "start": "2023-09", "end": "2023-09", "car": "GTP" },
+      { "season": "Season 7.7 Multi-Class · LMP3", "champion": "Ric Wishon", "start": "2023-09", "end": "2023-09", "car": "Ligier JS P320" },
+      { "season": "Season 7", "champion": "Brandon Duley", "start": "2023-04", "end": "2023-08", "car": "GT3" },
+      { "season": "Season 6", "champion": "Morgan Tegey", "start": "2022-10", "end": "2023-03", "car": "GT3" },
+      { "season": "Ferrari Challenge", "champion": "Richard Hibbs", "start": "2022-09", "end": "2022-10", "car": "Ferrari 488 GT3 Evo" },
+      { "season": "Spring 2022", "champion": "Brandon Duley", "start": "2022-04", "end": "2022-08", "car": "GT3" }
+     ]
+    },
+    {
+     "series": "JNR Craftworks GT3 Contender",
+     "seasons": [
+      { "season": "Season 8", "champion": "G.E. Prochnow", "start": "2023-10", "end": "2023-12", "car": "GT3" },
+      { "season": "Season 7", "champion": "Ric Wishon", "start": "2023-04", "end": "2023-08", "car": "GT3" },
+      { "season": "Season 1", "champion": "Sean Williams", "start": "2023-01", "end": "2023-03", "car": "GT3" }
+     ]
+    },
+    {
+     "series": "Piston Cup",
+     "seasons": [
+      { "season": "2024 Season 2", "champion": "Brandon Duley", "start": "2024-03", "end": "2024-06", "car": "GT4" },
+      { "season": "2024 Season 1", "champion": "Ryan Frey", "start": "2023-12", "end": "2024-03", "car": "TCR" },
+      { "season": "2023 Season 4", "champion": "Ryan Frey", "start": "2023-09", "end": "2023-12", "car": "Toyota GR86" },
+      { "season": "2023 Season 3", "champion": "Ryan Frey", "start": "2023-06", "end": "2023-09", "car": "Toyota GR86" },
+      { "season": "2023 Season 2", "champion": "Ron Giovo", "start": "2023-03", "end": "2023-06", "car": "Mazda MX-5 Cup" }
+     ]
+    },
+    {
+     "series": "Thursday Open Wheel",
+     "seasons": [
+      { "season": "SFI F4 Dash 2024 S2", "champion": "Philip Scott", "start": "2024-03", "end": "2024-05", "car": "FIA F4" },
+      { "season": "SFI Formula 4 2024 S1", "champion": "Ron Giovo", "start": "2023-12", "end": "2024-02", "car": "FIA F4" },
+      { "season": "Formula Ford", "champion": "Richard Hibbs", "start": "2023-09", "end": "2023-12", "car": "Ray FF1600" },
+      { "season": "Indy Pro 2023 S3", "champion": "Emmett Lindquist", "start": "2023-06", "end": "2023-08", "car": "Indy Pro 2000" },
+      { "season": "F4 Dash 2023 S2", "champion": "Adam Novotny", "start": "2023-03", "end": "2023-06", "car": "FIA F4" },
+      { "season": "F4 Dash 2023 S1", "champion": "Ron Giovo", "start": "2022-12", "end": "2023-03", "car": "FIA F4" }
+     ]
+    },
+    {
+     "series": "GT4 Clash",
+     "seasons": [
+      { "season": "Falken Tyre 2022 S4", "champion": "Philip Scott", "start": "2022-09", "end": "2022-12", "car": "GT4" },
+      { "season": "Falken Tyre 2022 S3", "champion": "Brandon Duley", "start": "2022-06", "end": "2022-09", "car": "GT4" },
+      { "season": "Falken Tyre 2022 S2", "champion": "Ron Giovo", "start": "2022-03", "end": "2022-06", "car": "GT4" }
+     ]
+    },
+    {
+     "series": "Track Series West",
+     "seasons": [
+      { "season": "Season 2", "champion": "Ron Giovo", "start": "2022-04", "end": "2022-06" },
+      { "season": "Season 1", "champion": "Ron Giovo", "start": "2022-01", "end": "2022-04" }
+     ]
+    },
+    {
+     "series": "Friday Night GT3",
+     "seasons": [
+      { "season": "2024 Season 3", "champion": "Doug Wright", "start": "2024-06", "end": "2024-08", "car": "GT3" }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "last-man-standing",
+   "name": "Last Man Standing Motorsports",
+   "color": "#A61C28",
+   "series": [
+    {
+     "series": "GT3 Challenge",
+     "seasons": [
+      { "season": "Season 4", "champion": "Morgan Tegey", "start": "2021-12", "end": "2022-04", "car": "GT3" },
+      { "season": "Season 3", "champion": "Brandon Duley", "start": "2021-07", "end": "2021-10", "car": "GT3" },
+      { "season": "Season 2", "champion": "Peter Short", "start": "2021-02", "end": "2021-06", "car": "GT3" },
+      { "season": "Season 1", "champion": "Paul Billsen", "start": "2020-08", "end": "2020-12", "car": "GT3" }
+     ]
+    },
+    {
+     "series": "GTE Sports Cars",
+     "seasons": [
+      { "season": "The LMS Ligier Challenge", "champion": "Julian Lockwood", "start": "2023-09", "end": "2023-11", "car": "Ligier JS P320" },
+      { "season": "Porsche Cup 992", "champion": "TJ Ahlman", "start": "2023-04", "end": "2023-08", "car": "Porsche 911 GT3 Cup" },
+      { "season": "Season 5 · GTE/GT1", "champion": "Julian Lockwood", "start": "2022-10", "end": "2023-03", "car": "GTE and GT1" },
+      { "season": "Season 4 · GTE", "champion": "Morgan Tegey", "start": "2021-11", "end": "2022-06", "car": "GTE" },
+      { "season": "Season 4 · IndyCar", "champion": "Brandon Duley", "start": "2021-11", "end": "2022-06", "car": "Dallara IR-18" },
+      { "season": "Back to School 2021", "champion": "Brandon Duley", "start": "2021-08", "end": "2021-10", "car": "GTE and IndyCar" },
+      { "season": "Season 3", "champion": "Philip Scott", "start": "2021-02", "end": "2021-08", "car": "GTE" },
+      { "season": "Season 2 · GTE", "champion": "Paul Billsen", "start": "2020-07", "end": "2021-01", "car": "GTE" },
+      { "season": "Season 2 · LMP", "champion": "Bill Edwards", "start": "2020-07", "end": "2021-01", "car": "LMP" }
+     ]
+    },
+    {
+     "series": "Indy Series",
+     "seasons": [
+      { "season": "Season 3", "champion": "Mitchell “Baby Yoda” Snare", "start": "2021-02", "end": "2021-03", "car": "Dallara IR-18" },
+      { "season": "Earlier season", "champion": "Michael Mooney", "when": "Before 2021", "car": "Dallara IR-18" },
+      { "season": "Earlier season", "champion": "David Visser", "when": "Before 2021", "car": "Dallara IR-18" }
+     ]
+    },
+    {
+     "series": "Formula 1",
+     "seasons": [
+      { "season": "Summer 2022", "champion": "Christian Bishop", "start": "2022-06", "end": "2022-08", "car": "Mercedes W12" },
+      { "season": "Spring 2022", "champion": "Troy Banks", "start": "2022-03", "end": "2022-06", "car": "Mercedes W12" },
+      { "season": "Season 1", "champion": "Ron Giovo", "start": "2021-12", "end": "2022-02", "car": "Formula 1" }
+     ]
+    },
+    {
+     "series": "True Cup & Manic Monday Ovals",
+     "seasons": [
+      { "season": "Truck Series 10", "champion": "Joshua Stearman", "start": "2024-04", "end": "2024-07", "car": "NASCAR Truck" },
+      { "season": "Oval Truck Series", "champion": "Barry Knapp", "start": "2024-01", "end": "2024-04", "car": "NASCAR Truck" },
+      { "season": "Short Track Series", "champion": "Gregory Thurlow", "start": "2023-09", "end": "2023-11", "car": "Super Late Model" },
+      { "season": "David Visser Memorial Series", "champion": "Barry Knapp", "start": "2023-04", "end": "2023-07", "car": "NASCAR Legends" },
+      { "season": "SFI Season 6", "champion": "Zack Howell", "start": "2022-10", "end": "2023-03", "car": "NASCAR Truck" },
+      { "season": "SFI Summer Clash", "champion": "Michael Mooney", "start": "2022-06", "end": "2022-09", "car": "Mixed stock cars" },
+      { "season": "Xfinity", "champion": "Michael Mooney", "start": "2022-03", "end": "2022-06", "car": "NASCAR Xfinity" },
+      { "season": "Back to School 2021", "champion": "Michael Mooney", "start": "2021-08", "end": "2021-10", "car": "NASCAR Cup" },
+      { "season": "First season", "champion": "Michael Mooney", "start": "2021-06", "end": "2021-08", "car": "NASCAR Cup" }
+     ]
+    },
+    {
+     "series": "Friday Night Cup",
+     "seasons": [
+      { "season": "Back to School 2021", "champion": "Michael Mooney", "start": "2021-09", "end": "2021-10", "car": "NASCAR Cup" },
+      { "season": "Season 1", "champion": "Aaron Mack", "start": "2021-02", "end": "2021-08", "car": "NASCAR Cup" }
+     ]
+    },
+    {
+     "series": "LMS Mud Slingers",
+     "seasons": [
+      { "season": "Season 6", "champion": "Chris Springer", "start": "2022-09", "end": "2022-11", "car": "Super Dirt Late Model" },
+      { "season": "Season 5", "champion": "Kellen Love", "start": "2022-06", "end": "2022-08", "car": "Dirt Legends" },
+      { "season": "Season 4", "champion": "Kellen Love", "start": "2022-03", "end": "2022-05", "car": "Pro 2 Trucks" },
+      { "season": "Season 3", "champion": "TJ Ahlman", "start": "2021-12", "end": "2022-02", "car": "Pro 4 Trucks" },
+      { "season": "Season 2", "champion": "Aaron Mack", "start": "2021-09", "end": "2021-11", "car": "360 Wing Sprint Car" },
+      { "season": "Season 1", "champion": "Aaron Mack", "start": "2021-06", "end": "2021-08", "car": "Dirt Street Stock" }
+     ]
+    },
+    {
+     "series": "Thursday Track Day",
+     "seasons": [
+      { "season": "Season 5", "champion": "Hannah Howell", "start": "2022-03", "end": "2022-03", "car": "Dallara IR-18 oval" },
+      { "season": "Season 4", "champion": "Brandon Duley", "start": "2021-12", "end": "2022-02", "car": "Rallycross" },
+      { "season": "Season 3", "champion": "Brandon Duley", "start": "2021-08", "end": "2021-11", "car": "Radical SR8" },
+      { "season": "Season 2", "champion": "Nate Brodie", "start": "2021-05", "end": "2021-07", "car": "Dallara F3" },
+      { "season": "Season 1", "champion": "Nate Brodie", "start": "2021-02", "end": "2021-04", "car": "Mazda MX-5 Cup" }
+     ]
+    },
+    {
+     "series": "LMS Rookies",
+     "seasons": [
+      { "season": "Season 3", "champion": "Karen Ackley", "start": "2022-03", "end": "2022-04", "car": "GT3" },
+      { "season": "Season 2", "champion": "Adam Novotny", "start": "2021-12", "end": "2022-02", "car": "GT3" },
+      { "season": "Season 1", "champion": "Don Ackley", "start": "2021-09", "end": "2021-11", "car": "GT3" }
+     ]
+    },
+    {
+     "series": "Multi-Class East",
+     "seasons": [
+      { "season": "Season 2 · GT1", "champion": "TJ Ahlman", "start": "2021-12", "end": "2022-02", "car": "GT1" },
+      { "season": "Season 2 · TCR", "champion": "Brandon Duley", "start": "2021-12", "end": "2022-02", "car": "TCR" },
+      { "season": "Season 1 · LMP2", "champion": "Michael Mooney", "start": "2021-09", "end": "2021-12", "car": "Dallara P217" },
+      { "season": "Season 1 · GT3", "champion": "Ralph Conner Jr.", "start": "2021-09", "end": "2021-12", "car": "GT3" },
+      { "season": "Season 1 · GT4", "champion": [ "Ron Giovo", "Sean Williams" ], "start": "2021-09", "end": "2021-12", "car": "GT4", "note": "Tied on points" }
+     ]
+    },
+    {
+     "series": "Rust Ridge Mix It Up",
+     "seasons": [
+      { "season": "Season 2", "champion": "TJ Ahlman", "start": "2021-03", "end": "2021-04", "car": "Mixed cars" },
+      { "season": "Season 1", "champion": "Ron Giovo", "start": "2020-10", "end": "2021-02", "car": "Mixed cars" }
+     ]
+    },
+    {
+     "series": "More LMS Champions",
+     "seasons": [
+      { "season": "Riley Daytona Prototype", "champion": "Julian Lockwood", "start": "2024-01", "end": "2024-02", "car": "Riley MkXX" },
+      { "season": "Street Stock Multitrack", "champion": "TJ Ahlman", "start": "2024-01", "end": "2024-03", "car": "Street Stock" },
+      { "season": "Grandpa's Kitchen SR10", "champion": "Brandon Duley", "start": "2022-06", "end": "2022-09", "car": "Radical SR10" },
+      { "season": "GTE Team Up", "champion": "Morgan Tegey", "start": "2022-03", "end": "2022-09", "car": "GTE" },
+      { "season": "LMP2 Back to School", "champion": "Chris Springer", "start": "2021-08", "end": "2021-10", "car": "Dallara P217" },
+      { "season": "Dallara F3 Series", "champion": "Michael Mooney", "start": "2021-03", "end": "2021-04", "car": "Dallara F3" },
+      { "season": "Pro Mazda Series", "champion": "Michael Mooney", "start": "2021-03", "end": "2021-04", "car": "Pro Mazda" }
+     ]
+    }
+   ]
+  }
+ ]
+}

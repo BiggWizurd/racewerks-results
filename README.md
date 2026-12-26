@@ -34,3 +34,7 @@ a driver who was not in the standings before the latest round shows no marker.
 ## Racer bios
 `racer-bios/index.html` is an unlisted form (not linked from the site, marked noindex) where drivers give Arthur, the AI
 co-commentator, facts to use on stream. Answers never go in this repository, which is public.
+
+## Champions page
+`champions/champions.json` lists the past champions of RaceWerks, East 2 West Racing and Last Man Standing Motorsports.
+When a season ends, add it at the top of its series, run `python tools/champions.py`, and commit both files.
