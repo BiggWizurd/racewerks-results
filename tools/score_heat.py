@@ -157,7 +157,7 @@ def add_moves(table, before):
 
 
 MOVE_CSS = (".mv{display:inline-block;width:30px;margin-left:5px;text-align:left;font:700 12px Inter,sans-serif;white-space:nowrap}"
-            ".mv.up{color:#1259C3}.mv.dn{color:#C8102E}.mv.eq{color:#12803A}.note .mv{width:auto;margin-left:0}")
+            ".mv.up{color:#12803A}.mv.dn{color:#C8102E}.mv.eq{color:#1259C3}.note .mv{width:auto;margin-left:0}")
 MOVE_NOTE = ('<p class="note">Since the previous round: <span class="mv up">&#9650;</span> places gained · '
              '<span class="mv dn">&#9660;</span> places lost · <span class="mv eq">&#9644;</span> no change.</p>')
 
