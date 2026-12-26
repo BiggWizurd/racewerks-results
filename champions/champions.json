@@ -10,7 +10,7 @@
      "seasons": [
       { "season": "Summer 2026", "champion": "Alex Bishop", "start": "2026-04", "end": "2026-08", "car": "Mixed cars" },
       { "season": "Season 26", "champion": "Alex Bishop", "start": "2026-01", "end": "2026-04", "car": "GR86, GT4 and Porsche Cup" },
-      { "season": "GT Challenge", "champion": [ "Alex Bishop", "Ron Giovo" ], "start": "2025-11", "end": "2025-12", "car": "GT cars", "note": "Tied on points" },
+      { "season": "GT Challenge", "champion": "Alex Bishop", "start": "2025-11", "end": "2025-12", "car": "GT cars", "note": "Won on tiebreak, most wins" },
       { "season": "2025 Season 3", "champion": "Matty Parker", "start": "2025-06", "end": "2025-10", "car": "Mixed cars" },
       { "season": "Mustang 500", "champion": "Matty Parker", "start": "2025-03", "end": "2025-06", "car": "Ford Mustang FR500S" },
       { "season": "BMW M2", "champion": "Matty Parker", "start": "2024-12", "end": "2025-03", "car": "BMW M2 CS Racing" },
@@ -24,7 +24,7 @@
       { "season": "F3 Championship", "champion": "Vincent Tramontana", "start": "2026-07", "end": "2026-09", "car": "Dallara F3" },
       { "season": "F4 Challenge", "champion": "Vincent Tramontana", "start": "2026-02", "end": "2026-06", "car": "FIA F4" },
       { "season": "Indy NXT", "champion": "Guillermo Paret", "start": "2025-10", "end": "2026-01", "car": "Dallara IL-15" },
-      { "season": "IndyCar Season 2", "champion": [ "TJ Ahlman", "Ron Giovo" ], "start": "2025-04", "end": "2025-07", "car": "Dallara IR-18", "note": "Tied on points" },
+      { "season": "IndyCar Season 2", "champion": "TJ Ahlman", "start": "2025-04", "end": "2025-07", "car": "Dallara IR-18", "note": "Won on tiebreak, most wins" },
       { "season": "IndyCar Season 1", "champion": "Ron Giovo", "start": "2024-11", "end": "2025-03", "car": "Dallara IR-18" },
       { "season": "SFL Season 2", "champion": "Vincent Tramontana", "start": "2024-08", "end": "2024-11", "car": "Super Formula Lights" },
       { "season": "SFL Season 1", "champion": "Vincent Tramontana", "start": "2024-06", "end": "2024-07", "car": "Super Formula Lights" }
@@ -242,7 +242,7 @@
       { "season": "Season 2 · TCR", "champion": "Brandon Duley", "start": "2021-12", "end": "2022-02", "car": "TCR" },
       { "season": "Season 1 · LMP2", "champion": "Michael Mooney", "start": "2021-09", "end": "2021-12", "car": "Dallara P217" },
       { "season": "Season 1 · GT3", "champion": "Ralph Conner Jr.", "start": "2021-09", "end": "2021-12", "car": "GT3" },
-      { "season": "Season 1 · GT4", "champion": [ "Ron Giovo", "Sean Williams" ], "start": "2021-09", "end": "2021-12", "car": "GT4", "note": "Tied on points" }
+      { "season": "Season 1 · GT4", "champion": "Ron Giovo", "start": "2021-09", "end": "2021-12", "car": "GT4", "note": "Won on tiebreak, most wins" }
      ]
     },
     {
