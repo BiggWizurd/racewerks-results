@@ -250,6 +250,40 @@ def discord_text(cfg, rd, st):
     return "\n".join(lines)
 
 
+def header_css(T):
+    """Season page header: the home page's layout (index.html) in the season's own colors.
+    Optional theme keys: kick (small line above the title), on_accent (text on the accent button), stripes (3 colors, right to left)."""
+    a = T["accent"]
+    s1, s2, s3 = T.get("stripes", [a, a, a])
+    weave = "linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%,transparent 75%,rgba(255,255,255,.035) 75%)"
+    return f"""header{{position:relative;overflow:hidden;color:#fff;border-bottom:6px solid {a};background-color:{T['ink']};
+ background-image:{weave},{weave},linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.3));background-size:12px 12px,12px 12px,100% 100%;background-position:0 0,6px 6px,0 0}}
+header .in{{position:relative;max-width:1200px;margin:auto;padding:22px 20px 26px;display:flex;align-items:center;gap:26px}}
+header .in>div{{flex:1;min-width:0;padding-right:230px}}
+header img{{display:block;height:150px;width:auto}}
+.slash{{position:absolute;top:-20px;bottom:-20px;width:34px;transform:skewX(-24deg)}}
+.s1{{right:40px;opacity:.9;background:{s1}}}.s2{{right:96px;opacity:.6;background:{s2}}}.s3{{right:152px;opacity:.35;background:{s3}}}
+h1{{font:italic 900 46px 'Exo 2',sans-serif;text-transform:uppercase;margin:0;line-height:1;text-shadow:0 3px 0 #000}}
+.kick{{color:{T.get('kick', a)};font:700 16px 'Barlow Condensed',sans-serif;letter-spacing:.18em;margin-bottom:6px}}
+.next{{margin-top:10px;font:600 18px 'Barlow Condensed',sans-serif;letter-spacing:.06em}}
+.btns{{position:absolute;top:14px;right:16px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:11px}}
+.btns a{{display:flex;align-items:center;gap:8px;background:rgba(17,19,22,.85);border:2px solid #fff;border-radius:999px;padding:7px 18px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;box-shadow:0 2px 8px rgba(0,0,0,.5)}}
+.btns a:hover{{background:#fff;color:#15181c}}
+.btns a.main{{background:{a};color:{T.get('on_accent', T['ink'])}}}.btns a.main:hover{{background:#fff;color:{T['ink']}}}
+.btns a.yt{{padding:6px 14px 6px 8px;font-size:15px}}.btns a.yt:hover{{background:#FF0000;border-color:#FF0000;color:#fff}}.btns svg{{width:28px;height:20px;flex:none}}
+@media(max-width:860px){{.btns{{position:relative;top:auto;right:auto;flex-flow:row wrap;gap:10px;margin:14px 20px 0}}header .in>div{{padding-right:0}}.s1{{opacity:.4}}.s2{{opacity:.28}}.s3{{opacity:.18}}}}
+@media(max-width:600px){{header .in{{flex-direction:column;align-items:flex-start}}}}"""
+
+
+def header_html(cfg, extra=""):
+    e = html.escape
+    return f"""<header><div class="slash s1"></div><div class="slash s2"></div><div class="slash s3"></div>
+<div class="btns"><a class="yt" href="https://tv.biggwizurd.com" target="_blank" rel="noopener" title="Watch RaceWerks races live and on replay"><svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#FF0000"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg>Watch on BiggWizurd TV</a>
+<a class="main" href="../">Results page</a>
+<a href="http://www.biggwizurd.com">&#8962; BWTV Home</a></div>
+<div class="in"><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks results page"></a><div><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1>{extra}</div></div></header>"""
+
+
 def page(cfg, rounds, st):
     e = html.escape
     T = {"ink": "#2B0F4C", "accent": "#F2B705", "accent_text": "#8A6100", "bg": "#F6F3FB", "line": "#E3DCEF", **cfg.get("theme", {})}
@@ -290,16 +324,13 @@ def page(cfg, rounds, st):
     keep = len(cfg["rounds"]) - cfg["drops"]
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="../assets/rw-icon.png">
 <title>{e(cfg['series'])} · {e(cfg['name'])} standings</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Exo+2:ital,wght@1,900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 body{{margin:0;background:{T['bg']};color:{T['ink']};font-family:Inter,sans-serif}}
-header{{background:{T['ink']};color:#fff;padding:24px 20px;border-bottom:6px solid {T['accent']}}}
-header>div{{max-width:1200px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}}
-header img{{height:96px;width:auto}}
-h1{{font:italic 900 46px 'Exo 2',sans-serif;text-transform:uppercase;margin:4px 0 0;line-height:1}}
+{header_css(T)}
 h2,h3{{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;margin:0}}
-.kick{{color:{T['accent']};font:700 16px 'Barlow Condensed';letter-spacing:.18em}} .next{{margin-top:10px;font:600 18px 'Barlow Condensed';letter-spacing:.06em;color:#fff;opacity:.9}}
 main{{max-width:1200px;margin:auto;padding:20px}} h2{{font-size:28px;margin:28px 0 10px}} h3{{font-size:22px;margin:24px 0 8px}}
 h3 small{{font:400 14px Inter;color:#5b5370;text-transform:none}} .rd{{background:{T['accent']};color:{T['ink']};padding:0 8px;border-radius:4px}}
 .scroll{{overflow-x:auto}} table{{border-collapse:collapse;background:#fff;width:100%;font-size:14px}}
@@ -309,10 +340,9 @@ td.dr{{text-align:left;font-weight:600}} td.pt{{font-weight:700;font-size:16px}}
 td.bn{{text-align:left;font-size:13px;color:#5b5370;white-space:normal;min-width:180px}} .ps{{color:#8d84a3;font-size:12px}}
 td.drop{{color:#A79FB8;text-decoration:line-through}}
 .note{{color:#5b5370;font-size:13px;margin-top:8px}}
-.home{{display:inline-block;margin:0 8px 12px 0;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:{T['ink']}}}
 {REPLAY_CSS}{MOVE_CSS}{PROGRESS_CSS}
 </style></head><body>
-<header><div><div><a class="home" href="../">RESULTS PAGE</a> <a class="home" href="http://www.biggwizurd.com">&#8962; BWTV HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1>{nxt_html}</div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks results page"></a></div></header>
+{header_html(cfg, nxt_html)}
 <main>
 <h2>Championship standings&ensp;{progress_html(rounds)}</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Top 5</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th><th>Bonus</th>{head}</tr>

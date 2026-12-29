@@ -42,7 +42,7 @@ css = re.search(r"<style>(.*?)</style>", home, re.S)[1]
 page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Champions · RaceWerks</title>
 <meta name="description" content="Series champions of RaceWerks, East 2 West Racing and Last Man Standing Motorsports.">
-<link rel="icon" href="../assets/rw-avatar.png">
+<link rel="icon" href="../assets/rw-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Exo+2:ital,wght@1,900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>{css}
 header .in,main{{max-width:1100px}}
