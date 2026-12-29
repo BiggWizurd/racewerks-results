@@ -177,6 +177,14 @@ def move_note(table):
     return MOVE_NOTE if any(t["move"] is not None for t in table) else ""
 
 
+PROGRESS_CSS = "\nh2 .prog{font:600 16px Inter,sans-serif;text-transform:none;opacity:.75;white-space:nowrap}"
+
+
+def progress_html(rounds):
+    """"X of Y races completed" for the standings heading: rounds with results, out of all rounds in the season."""
+    return f'<span class="prog">{sum(1 for r in rounds if r["results"])} of {len(rounds)} races completed</span>'
+
+
 def replay_url(rd):
     """Round's YouTube replay link from season.json ("youtube": video id or full URL), or None."""
     v = (rd.get("youtube") or "").strip()
@@ -302,11 +310,11 @@ td.bn{{text-align:left;font-size:13px;color:#5b5370;white-space:normal;min-width
 td.drop{{color:#A79FB8;text-decoration:line-through}}
 .note{{color:#5b5370;font-size:13px;margin-top:8px}}
 .home{{display:inline-block;margin-bottom:12px;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:{T['ink']}}}
-{REPLAY_CSS}{MOVE_CSS}
+{REPLAY_CSS}{MOVE_CSS}{PROGRESS_CSS}
 </style></head><body>
 <header><div><div><a class="home" href="../">&#8962; HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1>{nxt_html}</div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks home"></a></div></header>
 <main>
-<h2>Championship standings</h2>
+<h2>Championship standings&ensp;{progress_html(rounds)}</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th>Top 5</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th><th>Bonus</th>{head}</tr>
 {''.join(body)}</table></div>
 {move_note(st)}
