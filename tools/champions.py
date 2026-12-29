@@ -46,7 +46,7 @@ page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Exo+2:ital,wght@1,900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>{css}
 header .in,main{{max-width:1100px}}
-a.back{{color:#fff;font:700 16px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;display:inline-block;margin-top:12px}}
+a.back{{color:#fff;font:700 16px 'Barlow Condensed',sans-serif;letter-spacing:.08em;text-transform:uppercase;display:inline-block;margin:12px 22px 0 0}}
 nav{{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}}
 nav a{{background:#fff;border:1px solid #CDD2D9;border-bottom:4px solid var(--c);border-radius:8px;padding:9px 16px;color:#1B1F24;text-decoration:none;font:700 18px 'Barlow Condensed',sans-serif;text-transform:uppercase}}
 section{{padding-top:22px}}
@@ -63,7 +63,7 @@ section h2 img{{height:84px;width:auto;border-radius:8px;flex:none}}
 @media(max-width:760px){{.grid{{columns:1}}section h2{{font-size:23px;line-height:1.1;gap:12px;padding:10px 12px}}section h2 img{{height:58px}}.card li{{padding:10px 14px}}}}
 </style></head>
 <body><header><div class="slash" style="right:40px;opacity:.9"></div><div class="slash" style="right:96px;opacity:.6"></div><div class="slash" style="right:152px;opacity:.35"></div>
-<div class="in"><img src="../assets/rw-wing-logo.png" alt="RaceWerks Sim Racing League"><div><div class="kick">RACEWERKS · EAST 2 WEST · LMS</div><h1>Champions</h1><a class="back" href="../">Results &amp; standings</a></div></div></header>
+<div class="in"><img src="../assets/rw-wing-logo.png" alt="RaceWerks Sim Racing League"><div><div class="kick">RACEWERKS · EAST 2 WEST · LMS</div><h1>Champions</h1><a class="back" href="../">Results &amp; standings</a><a class="back" href="http://www.biggwizurd.com">BWTV Home</a></div></div></header>
 <main><nav aria-label="Leagues">{nav}</nav>
 {body}
 </main></body></html>
