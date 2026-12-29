@@ -14,7 +14,7 @@ import csv, html, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from score_heat import (MOVE_CSS, PROGRESS_CSS, REPLAY_CSS, add_moves, move_html, move_note, progress_html, replay_button, replay_url,
+from score_heat import (MOVE_CSS, PROGRESS_CSS, REPLAY_CSS, add_moves, header_css, header_html, move_html, move_note, progress_html, replay_button, replay_url,
                         upcoming_html)  # shared page helpers
 
 
@@ -205,6 +205,7 @@ def discord_text(cfg, rd, table):
 
 def page(cfg, rounds, table):
     e = html.escape
+    T = {"ink": "#012169", "accent": "#C8102E", "kick": "#ff8a9b", "on_accent": "#fff", **cfg.get("theme", {})}  # header colors
     done = [r for r in rounds if r["results"]]
     head = "".join(f'<th title="{e(r["track"])} {e(r["layout"])}">R{r["round"]}{" ×2" if r.get("multiplier", 1) == 2 else ""}</th>' for r in rounds)
     body = []
@@ -234,15 +235,13 @@ def page(cfg, rounds, table):
     pts = " · ".join(f"{i+1}st {p}" if i == 0 else f"{p}" for i, p in enumerate(cfg["points"]))
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="../assets/rw-icon.png">
 <title>{e(cfg['series'])} · {e(cfg['name'])} standings</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Exo+2:ital,wght@1,900&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 body{{margin:0;background:#F4F6FA;color:#012169;font-family:Inter,sans-serif}}
-header{{background:#012169;color:#fff;padding:24px 20px;border-bottom:6px solid #C8102E}}
-header>div{{max-width:1200px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}}
-header img{{height:96px;width:auto}}
-h1,h2,h3{{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;margin:0}}
-h1{{font-size:44px;font-weight:800;line-height:1}} .kick{{color:#ff8a9b;font:700 16px 'Barlow Condensed';letter-spacing:.18em}}
+{header_css(T)}
+h2,h3{{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;margin:0}}
 main{{max-width:1200px;margin:auto;padding:20px}} h2{{font-size:28px;margin:28px 0 10px}} h3{{font-size:22px;margin:24px 0 8px}}
 h3 small{{font:400 14px Inter;color:#4B5875;text-transform:none}} .rd{{background:#C8102E;color:#fff;padding:0 8px;border-radius:4px}}
 .scroll{{overflow-x:auto}} table{{border-collapse:collapse;background:#fff;width:100%;font-size:14px}}
@@ -252,10 +251,9 @@ td.dr{{text-align:left;font-weight:600}} td.pt{{font-weight:700;font-size:16px}}
 tr:nth-child(2) td.rk,tr:nth-child(3) td.rk,tr:nth-child(4) td.rk{{font-size:18px}}
 td.drop{{color:#9AA3B5;text-decoration:line-through}}
 .note{{color:#4B5875;font-size:13px;margin-top:8px}}
-.home{{display:inline-block;margin:0 8px 12px 0;padding:6px 14px;border:2px solid #fff;border-radius:6px;color:#fff;text-decoration:none;font:700 16px 'Barlow Condensed';letter-spacing:.12em}} .home:hover{{background:#fff;color:#012169}}
 {REPLAY_CSS}{MOVE_CSS}{PROGRESS_CSS}
 </style></head><body>
-<header><div><div><a class="home" href="../">RESULTS PAGE</a> <a class="home" href="http://www.biggwizurd.com">&#8962; BWTV HOME</a><div class="kick">RACEWERKS · {e(cfg['series']).upper()} · {e(cfg['car']).upper()}</div><h1>{e(cfg['name'])}</h1></div><a href="../"><img src="../assets/rw-wing-logo.png" alt="RaceWerks results page"></a></div></header>
+{header_html(cfg)}
 <main>
 <h2>Championship standings&ensp;{progress_html(rounds)}</h2>
 <div class="scroll"><table><tr><th>#</th><th>Driver</th><th>Pts</th><th>Gap</th><th>Wins</th><th>Podiums</th><th title="Races started">Raced</th><th title="Races counting toward points after drops">Counted</th>{head}</tr>
