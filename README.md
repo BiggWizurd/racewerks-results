@@ -27,6 +27,9 @@ Position changes: each driver's place in the championship standings shows the pl
 scored round (`add_moves` in score_heat.py, used by every season format). It starts with a season's second scored round;
 a driver who was not in the standings before the latest round shows no marker.
 
+Progress line: "X of Y races completed" beside "Championship standings" is counted from the rounds with results (`progress_html` in
+score_heat.py, used by every season format).
+
 ## Live play-by-play
 
 `playbyplay/` calls a live iRacing race in YouTube chat and out loud. See `playbyplay/SETUP.md`.
