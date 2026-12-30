@@ -12,6 +12,10 @@ Discord webhook URLs live only in repository secrets (Settings > Secrets and var
 e.g. `DISCORD_WEBHOOK_PISTON_CUP`, named in each season.json. To post an announcement, run the
 workflow by hand (Actions > Publish results > Run workflow) with a file from `announcements/`.
 
+Right after the results, a second message lists the BiggWizurd TV clips from that series since the last round
+(`tools/post_videos.py`). With no new clips, or if the list can't be read, only the results are posted.
+For results posted by hand (an announcement run), fill in `clips` with the series name, such as Piston Cup, and the clips follow it.
+
 ## Heat-format seasons (Open Wheel / SFL)
 Seasons with `"format": "heat"` in season.json are scored by `tools/score_heat.py`: qualifying, sprint and feature
 each have their own points table and bonuses, set up to match SimRacerHub's Open Wheel schemes.
