@@ -1,0 +1,8 @@
+{
+  "race_time": "8 PM ET / 6 PM MT",
+  "stream_time": "8:15 PM ET / 6:15 PM MT",
+  "races": [
+    {"date": "2027-01-09", "track": "Portimão", "note": "Any GTP car", "youtube": "PpJ7UlK6Vdw"},
+    {"date": "2027-01-16", "track": "Nordschleife", "note": "GT3, Porsche Cup, Ferrari 296", "youtube": "qgoG2IImosw"}
+  ]
+}
