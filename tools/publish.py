@@ -5,6 +5,7 @@ import json, re, shutil, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from post_discord import post, webhook
+import post_videos
 
 root = Path(__file__).resolve().parent.parent
 for sd in sorted((root / "seasons").iterdir()):
@@ -28,3 +29,11 @@ for f in sys.argv[1:]:
     msg = (sd / f"out/discord-round-{int(m[2]):02d}.md").read_text()
     msg += f"\nFull standings: {cfg.get('page_url', '')}\n"
     post(webhook(cfg["discord_webhook_secret"]), msg)
+    try:  # a bonus: trouble here must never fail a results run that has already posted
+        extra = post_videos.message(cfg, int(m[2]))
+        if extra:
+            post(webhook(cfg["discord_webhook_secret"]), extra)
+        else:
+            print("No new clips to post")
+    except Exception as e:
+        print(f"::warning::BWTV clips not posted: {type(e).__name__}")
