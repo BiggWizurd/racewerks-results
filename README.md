@@ -22,7 +22,7 @@ Each season page takes its colors from `"theme"` in season.json. Every season he
 
 Replay links: give a round `"youtube": "<video id>"` in season.json (the id from its scheduled YouTube stream, or a full URL).
 Once that round has results, its heading shows a "Watch the replay" button and the Discord results post adds the link.
-Rounds without one show no button. An optional `"tagline": "<text>"` on the round shows that text after the button (site only, not Discord). The home page "Next races" box (tools/home_upcoming.py, run by publish.py) lists the next 3 unscored rounds from all seasons with their stream links; `race_time` (when drivers join in iRacing) and `stream_time` (when the broadcast starts) in season.json are shown with the date. Set only `stream_time` when both are the same. biggwizurd.com reads `stream_time` too.
+Rounds without one show no button. An optional `"tagline": "<text>"` on the round shows that text after the button (site only, not Discord). The home page "Next races" box (tools/home_upcoming.py, run by publish.py) lists the next 5 unscored rounds from all seasons with their stream links, plus the no-points fun races in `seasons/fun-races.json` (never scored, hidden the day after they run); `race_time` (when drivers join in iRacing) and `stream_time` (when the broadcast starts) in season.json are shown with the date. Set only `stream_time` when both are the same. biggwizurd.com reads `stream_time` too.
 
 Position changes: each driver's place in the championship standings shows the places gained or lost since the previous
 scored round (`add_moves` in score_heat.py, used by every season format). It starts with a season's second scored round;
