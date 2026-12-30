@@ -27,7 +27,12 @@ for date, n, cfg, r, color, slug in up[:count]:
     u = replay_url(r)
     link = (f'<a class="live" href="{e(u)}" target="_blank" rel="noopener">{REPLAY_ICON}WATCH LIVE</a>' if u
             else '<span class="soon">Stream link coming soon</span>')
-    t = f' · {e(cfg["stream_time"])}' if cfg.get("stream_time") else ""
+    # race_time = when drivers join in iRacing; stream_time = when the broadcast starts for fans.
+    race, stream = cfg.get("race_time"), cfg.get("stream_time")
+    if race and stream and race != stream:
+        t = f' · Race {e(race)}</div><div class="when">Stream {e(stream)}'
+    else:
+        t = f' · {e(race or stream)}' if race or stream else ""
     rows.append(f'<div class="race" style="--c:{color}"><div><div class="when">{d}{t}</div>'
                 f'<a class="what" href="{slug}/">{e(cfg["series"])} · R{n} {e(r["track"])}</a></div>{link}</div>')
 block = ("<!--UPCOMING-->" + (f'<h2 class="sp">Next races</h2>{"".join(rows)}' if rows else "") + "<!--/UPCOMING-->")
