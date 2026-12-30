@@ -11,6 +11,9 @@ on:
       webhook_secret:
         description: "Which webhook secret to post with"
         default: DISCORD_WEBHOOK_PISTON_CUP
+      clips:
+        description: "Then post this series' BWTV clips from the last 7 days (e.g. Piston Cup)"
+        required: false
 permissions:
   contents: write
 concurrency: results
@@ -51,3 +54,9 @@ jobs:
           HOOK: ${{ secrets[inputs.webhook_secret] }}
           FILE: ${{ inputs.announcement }}
         run: python tools/post_discord.py HOOK "$FILE"
+      - name: Post the week's BWTV clips   # after the announcement, with the same webhook
+        if: github.event_name == 'workflow_dispatch' && inputs.clips != ''
+        env:
+          HOOK: ${{ secrets[inputs.webhook_secret] }}
+          SERIES: ${{ inputs.clips }}
+        run: python tools/post_videos.py HOOK "$SERIES"

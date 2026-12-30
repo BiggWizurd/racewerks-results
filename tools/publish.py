@@ -35,5 +35,5 @@ for f in sys.argv[1:]:
             post(webhook(cfg["discord_webhook_secret"]), extra)
         else:
             print("No new clips to post")
-    except Exception as e:
+    except (Exception, SystemExit) as e:
         print(f"::warning::BWTV clips not posted: {type(e).__name__}")
